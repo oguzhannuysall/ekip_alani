@@ -78,9 +78,23 @@ def uname(i): r = q("SELECT name FROM users WHERE id=?", (i,), one=True); return
 def fmt(t): return datetime.fromtimestamp(t).strftime("%d.%m %H:%M")
 def hero(sub): st.markdown(f'<div class="hero"><h1>📌 Ekip Alanı</h1><p>{sub}</p></div>', unsafe_allow_html=True)
 
+def invite_link(code):
+    try:
+        host = st.context.headers.get("host", "")
+    except Exception:
+        host = ""
+    if not host:
+        return f"?davet={code}"
+    proto = "http" if host.startswith(("localhost", "127.0.0.1")) else "https"
+    return f"{proto}://{host}/?davet={code}"
+
 me = me_()
 if not me:
     hero("Birlikte planla, yaz, paylaş.")
+    if inv := st.query_params.get("davet"):
+        g_inv = q("SELECT name FROM groups WHERE code=?", (inv.strip().upper(),), one=True)
+        if g_inv:
+            st.info(f"📩 **{g_inv['name']}** grubuna davet edildin! Otomatik katılmak için giriş yap veya kayıt ol.")
     a, b = st.tabs(["🔑 Giriş yap", "✨ Kayıt ol"])
     with a, st.form("li"):
         n = st.text_input("Kullanıcı adı"); p = st.text_input("Şifre", type="password")
@@ -96,6 +110,17 @@ if not me:
             else:
                 r = login(n, p); st.session_state.update(uid=r[0], tok=r[1]); st.query_params["t"] = r[1]; st.rerun()
     st.stop()
+
+# ---------- davet linki ile otomatik katılım ----------
+if inv := st.query_params.get("davet"):
+    g_inv = q("SELECT * FROM groups WHERE code=?", (inv.strip().upper(),), one=True)
+    st.query_params.pop("davet", None)
+    if g_inv:
+        q("INSERT OR IGNORE INTO members VALUES(?,?)", (g_inv["id"], me["id"]), w=True)
+        st.query_params["g"] = str(g_inv["id"])
+        st.toast(f"🎉 '{g_inv['name']}' grubuna katıldın!")
+    else:
+        st.toast("⚠️ Davet linki geçersiz veya süresi dolmuş.")
 
 # ---------- gruplar (kenar çubuğu) ----------
 groups = q("SELECT g.* FROM groups g JOIN members m ON m.gid=g.id WHERE m.uid=? ORDER BY g.name", (me["id"],))
@@ -210,7 +235,10 @@ with tabs[3]:
             p.unlink(missing_ok=True); q("DELETE FROM files WHERE id=?", (f["id"],), w=True); rr()
 
 with tabs[4]:
-    st.markdown(f"**Grup kodu:** `{G['code']}` — arkadaşlarına ver, kenar çubuğundan 'Koda katıl' ile girsinler.")
+    st.markdown("**🔗 Davet linki** (sağ üstteki ikondan kopyalayıp arkadaşlarına atabilirsin):")
+    st.code(invite_link(G["code"]), language=None)
+    st.caption(f"Alternatif olarak grup kodu: `{G['code']}`")
+    st.divider()
     for r in q("SELECT u.id,u.name FROM members m JOIN users u ON u.id=m.uid WHERE m.gid=? ORDER BY u.name", (gid,)):
         n = sum(q(f"SELECT COUNT(*) c FROM {t} WHERE gid=? AND uid=?", (gid, r["id"]), one=True)["c"] for t in ("messages", "tasks", "notes", "files"))
         c = st.columns([6, 1]); c[0].markdown(f"{'👑' if r['id'] == G['owner'] else '👤'} **{r['name']}** — {n} katkı")
