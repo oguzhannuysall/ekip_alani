@@ -1,4 +1,4 @@
-"""Ekip Çalışma Alanı v6 - Discord/WhatsApp Web Arayüzü, Gerçek Zamanlı WebRTC Ses Kanalları (PTT),
+"""Ekip Çalışma Alanı v6.1 - Discord/WhatsApp Web Arayüzü, Hatasız WebRTC Ses Kanalları (PTT + Dinleyici Modu),
 TR Saati (UTC+3), Emoji Tepkileri, Sesli Mesaj, Görev Panosu, Anketler, Notlar ve Dosyalar."""
 import base64
 import hashlib
@@ -812,7 +812,6 @@ def make_peer_id(room_hash: str, uid: int) -> str:
 
 
 def cleanup_stale_voice():
-    # 15 dakikadan uzun süredir güncelleme yapmamış hayalet kayıtları temizle
     q("DELETE FROM voice_presence WHERE last_ping < ?", (time.time() - 900,), w=True)
 
 
@@ -821,36 +820,34 @@ def rr():
 
 
 # =====================================================================
-# WEBRTC SES KANALI STÜDYOSU (HTML / CSS / JS BİLEŞENİ)
+# WEBRTC SES KANALI STÜDYOSU v6.1 (KLON HATASI YOK + DİNLEYİCİ MODU)
 # =====================================================================
-def build_voice_studio_html(cfg: dict) -> str:
-    cfg_json = json.dumps(cfg, ensure_ascii=False).replace("</", "<\\/")
-    return f"""<!DOCTYPE html>
+VOICE_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
 <html lang="tr">
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>🔊 {html.escape(cfg['channelName'])} — {html.escape(cfg['groupName'])}</title>
+<title>🔊 __TITLE__</title>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-* {{ box-sizing: border-box; margin: 0; padding: 0; }}
-body {{
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   background: radial-gradient(circle at top left, #131c31 0%, #0b0e16 55%, #0f1022 100%);
   color: #f1f5f9;
   min-height: 100vh;
   padding: 14px;
   user-select: none;
-}}
-.studio {{
+}
+.studio {
   max-width: 1120px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
   gap: 12px;
-}}
-.topbar {{
+}
+.topbar {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
@@ -860,96 +857,93 @@ body {{
   border: 1px solid rgba(255,255,255,0.09);
   border-radius: 14px;
   padding: 12px 16px;
-}}
-.tb-left {{ display: flex; align-items: center; gap: 12px; }}
-.vc-badge {{
+}
+.tb-left { display: flex; align-items: center; gap: 12px; }
+.vc-badge {
   width: 40px; height: 40px; border-radius: 12px;
   background: linear-gradient(135deg, #5865f2, #10b981);
   display: flex; align-items: center; justify-content: center;
   font-size: 1.25rem;
-}}
-.tb-title {{ font-size: 1.05rem; font-weight: 700; color: #f8fafc; }}
-.tb-sub {{ font-size: 0.78rem; color: #94a3b8; margin-top: 2px; display: flex; align-items: center; gap: 8px; }}
-.status-dot {{ width: 8px; height: 8px; border-radius: 50%; background: #64748b; display: inline-block; }}
-.status-dot.connected {{ background: #22c55e; box-shadow: 0 0 8px #22c55e; }}
-.status-dot.connecting {{ background: #f59e0b; box-shadow: 0 0 8px #f59e0b; }}
-.status-dot.error {{ background: #ef4444; }}
-.tb-actions {{ display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }}
+}
+.tb-title { font-size: 1.05rem; font-weight: 700; color: #f8fafc; }
+.tb-sub { font-size: 0.78rem; color: #94a3b8; margin-top: 2px; display: flex; align-items: center; gap: 8px; }
+.status-dot { width: 8px; height: 8px; border-radius: 50%; background: #64748b; display: inline-block; }
+.status-dot.connected { background: #22c55e; box-shadow: 0 0 8px #22c55e; }
+.status-dot.connecting { background: #f59e0b; box-shadow: 0 0 8px #f59e0b; }
+.status-dot.error { background: #ef4444; }
+.tb-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 
-.btn {{
+.btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   padding: 8px 13px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.12);
   background: rgba(30, 35, 50, 0.95); color: #f1f5f9;
   font-size: 0.83rem; font-weight: 600; cursor: pointer; transition: all 0.15s ease;
   font-family: inherit;
-}}
-.btn:hover {{ background: rgba(48, 55, 78, 0.95); border-color: rgba(255,255,255,0.22); }}
-.btn:active {{ transform: scale(0.98); }}
-.btn-green {{ background: #16a34a; border-color: #22c55e; color: #fff; }}
-.btn-green:hover {{ background: #15803d; }}
-.btn-red {{ background: rgba(239, 68, 68, 0.18); border-color: rgba(239, 68, 68, 0.5); color: #fca5a5; }}
-.btn-red:hover {{ background: rgba(239, 68, 68, 0.32); }}
-.btn-danger-solid {{ background: #dc2626; border-color: #ef4444; color: #fff; }}
-.btn-danger-solid:hover {{ background: #b91c1c; }}
-.btn-accent {{ background: #5865f2; border-color: #6366f1; color: #fff; }}
-.btn-accent:hover {{ background: #4752c4; }}
-.btn-active {{ background: rgba(239, 68, 68, 0.24); border-color: #ef4444; color: #fecaca; }}
-.btn-recording {{ background: rgba(245, 158, 11, 0.25); border-color: #f59e0b; color: #fde68a; animation: pulseBorder 1s infinite; }}
+}
+.btn:hover { background: rgba(48, 55, 78, 0.95); border-color: rgba(255,255,255,0.22); }
+.btn:active { transform: scale(0.98); }
+.btn-green { background: #16a34a; border-color: #22c55e; color: #fff; }
+.btn-green:hover { background: #15803d; }
+.btn-danger-solid { background: #dc2626; border-color: #ef4444; color: #fff; }
+.btn-danger-solid:hover { background: #b91c1c; }
+.btn-accent { background: #5865f2; border-color: #6366f1; color: #fff; }
+.btn-accent:hover { background: #4752c4; }
+.btn-active { background: rgba(239, 68, 68, 0.24); border-color: #ef4444; color: #fecaca; }
+.btn-recording { background: rgba(245, 158, 11, 0.25); border-color: #f59e0b; color: #fde68a; animation: pulseBorder 1s infinite; }
 
-@keyframes pulseBorder {{
-  0%, 100% {{ box-shadow: 0 0 0 0 rgba(245,158,11,0.45); }}
-  50% {{ box-shadow: 0 0 0 5px rgba(245,158,11,0); }}
-}}
+@keyframes pulseBorder {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(245,158,11,0.45); }
+  50% { box-shadow: 0 0 0 5px rgba(245,158,11,0); }
+}
 
-.alert-banner {{
+.alert-banner {
   display: none;
-  background: rgba(245, 158, 11, 0.14);
-  border: 1px solid rgba(245, 158, 11, 0.42);
+  background: rgba(245, 158, 11, 0.13);
+  border: 1px solid rgba(245, 158, 11, 0.44);
   color: #fde68a;
-  padding: 12px 15px;
+  padding: 13px 16px;
   border-radius: 12px;
-  font-size: 0.85rem;
-  line-height: 1.45;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-}}
-.alert-banner.show {{ display: flex; }}
+  font-size: 0.84rem;
+  line-height: 1.5;
+  flex-direction: column;
+  gap: 10px;
+}
+.alert-banner.show { display: flex; }
+.alert-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 
-.main-grid {{
+.main-grid {
   display: grid;
   grid-template-columns: 1.55fr 1fr;
   gap: 12px;
-}}
-@media (max-width: 820px) {{
-  .main-grid {{ grid-template-columns: 1fr; }}
-}}
+}
+@media (max-width: 820px) {
+  .main-grid { grid-template-columns: 1fr; }
+}
 
-.panel {{
+.panel {
   background: rgba(18, 22, 33, 0.90);
   border: 1px solid rgba(255,255,255,0.08);
   border-radius: 14px;
   padding: 14px;
-}}
-.panel-head {{
+}
+.panel-head {
   display: flex; justify-content: space-between; align-items: center;
   margin-bottom: 12px;
-}}
-.panel-title {{
+}
+.panel-title {
   font-size: 0.78rem; font-weight: 700; text-transform: uppercase;
   letter-spacing: 0.06em; color: #94a3b8;
-}}
+}
 
 /* Katılımcı Kartları */
-.peers-grid {{
+.peers-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
   gap: 10px;
   min-height: 220px;
   align-content: start;
-}}
-.peer-card {{
+}
+.peer-card {
   background: rgba(27, 32, 47, 0.92);
   border: 2px solid rgba(255,255,255,0.07);
   border-radius: 14px;
@@ -958,181 +952,130 @@ body {{
   flex-direction: column;
   align-items: center;
   gap: 8px;
-  transition: border-color 0.14s, box-shadow 0.14s, transform 0.14s;
-  position: relative;
-}}
-.peer-card.speaking {{
+  transition: border-color 0.14s, box-shadow 0.14s;
+}
+.peer-card.speaking {
   border-color: #22c55e;
-  box-shadow: 0 0 20px rgba(34, 197, 94, 0.25);
-}}
-.peer-avatar {{
+  box-shadow: 0 0 20px rgba(34, 197, 94, 0.28);
+}
+.peer-avatar {
   width: 58px; height: 58px; border-radius: 50%;
   display: flex; align-items: center; justify-content: center;
   font-size: 1.4rem; font-weight: 800; color: #090c12;
   border: 3px solid transparent;
   transition: box-shadow 0.12s, border-color 0.12s;
-}}
-.peer-card.speaking .peer-avatar {{
+}
+.peer-card.speaking .peer-avatar {
   border-color: #22c55e;
   box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.28);
-}}
-.peer-name {{
+}
+.peer-name {
   font-size: 0.9rem; font-weight: 700; color: #f8fafc;
   text-align: center; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-}}
-.peer-tags {{
-  display: flex; gap: 5px; flex-wrap: wrap; justify-content: center;
-}}
-.ptag {{
+}
+.peer-tags { display: flex; gap: 5px; flex-wrap: wrap; justify-content: center; }
+.ptag {
   font-size: 0.69rem; font-weight: 600; padding: 2px 7px; border-radius: 999px;
   background: rgba(255,255,255,0.07); color: #cbd5e1;
-}}
-.ptag.live {{ background: rgba(34,197,94,0.2); color: #86efac; }}
-.ptag.muted {{ background: rgba(239,68,68,0.2); color: #fca5a5; }}
-.ptag.ptt {{ background: rgba(88,101,242,0.22); color: #c7d2fe; }}
+}
+.ptag.live { background: rgba(34,197,94,0.2); color: #86efac; }
+.ptag.muted { background: rgba(239,68,68,0.2); color: #fca5a5; }
+.ptag.ptt { background: rgba(88,101,242,0.22); color: #c7d2fe; }
+.ptag.listen { background: rgba(56,189,248,0.2); color: #7dd3fc; }
 
-.peer-vol {{
+.peer-vol {
   width: 100%; margin-top: 4px;
   display: flex; align-items: center; gap: 6px; font-size: 0.72rem; color: #94a3b8;
-}}
-.peer-vol input[type="range"] {{ flex: 1; accent-color: #5865f2; cursor: pointer; }}
-.peer-mute-mini {{
+}
+.peer-vol input[type="range"] { flex: 1; accent-color: #5865f2; cursor: pointer; }
+.peer-mute-mini {
   background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.1);
   color: #e2e8f0; border-radius: 6px; padding: 2px 6px; font-size: 0.72rem; cursor: pointer;
-}}
-.peer-mute-mini.off {{ background: rgba(239,68,68,0.25); border-color: #ef4444; }}
+}
+.peer-mute-mini.off { background: rgba(239,68,68,0.25); border-color: #ef4444; }
 
 /* PTT Büyük Telsiz Alanı */
-.ptt-zone {{
-  margin-top: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}}
-.ptt-big-btn {{
-  width: 100%;
-  padding: 18px 16px;
-  border-radius: 14px;
+.ptt-zone { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
+.ptt-big-btn {
+  width: 100%; padding: 18px 16px; border-radius: 14px;
   border: 2px dashed rgba(88, 101, 242, 0.55);
   background: rgba(88, 101, 242, 0.12);
-  color: #e0e7ff;
-  font-size: 0.98rem;
-  font-weight: 700;
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  transition: all 0.12s ease;
-  touch-action: none;
-}}
-.ptt-big-btn:hover {{ background: rgba(88, 101, 242, 0.2); }}
-.ptt-big-btn.transmitting {{
+  color: #e0e7ff; font-size: 0.98rem; font-weight: 700; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  transition: all 0.12s ease; touch-action: none;
+}
+.ptt-big-btn:hover { background: rgba(88, 101, 242, 0.2); }
+.ptt-big-btn.transmitting {
   background: linear-gradient(135deg, #16a34a, #0d9488);
-  border: 2px solid #4ade80;
-  color: #ffffff;
-  box-shadow: 0 0 28px rgba(34, 197, 94, 0.38);
-  transform: scale(0.99);
-}}
-.ptt-hint {{ font-size: 0.76rem; opacity: 0.8; font-weight: 500; }}
+  border: 2px solid #4ade80; color: #ffffff;
+  box-shadow: 0 0 28px rgba(34, 197, 94, 0.38); transform: scale(0.99);
+}
+.ptt-hint { font-size: 0.76rem; opacity: 0.8; font-weight: 500; }
 
 /* Alt Kontrol Çubuğu */
-.dock {{
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
-  justify-content: space-between;
-  background: rgba(13, 16, 24, 0.95);
-  border: 1px solid rgba(255,255,255,0.09);
-  border-radius: 14px;
-  padding: 10px 14px;
-}}
-.dock-group {{ display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }}
+.dock {
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;
+  background: rgba(13, 16, 24, 0.95); border: 1px solid rgba(255,255,255,0.09);
+  border-radius: 14px; padding: 10px 14px;
+}
+.dock-group { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 
 /* Sağ Ayarlar Paneli */
-.ctrl-row {{
-  display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px;
-}}
-.ctrl-label {{
-  display: flex; justify-content: space-between; align-items: center;
-  font-size: 0.78rem; color: #cbd5e1; font-weight: 600;
-}}
-select {{
+.ctrl-row { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+.ctrl-label { display: flex; justify-content: space-between; align-items: center; font-size: 0.78rem; color: #cbd5e1; font-weight: 600; }
+select {
   width: 100%; padding: 8px 10px; border-radius: 9px;
   background: rgba(11, 14, 22, 0.95); color: #f1f5f9;
   border: 1px solid rgba(255,255,255,0.14); font-family: inherit; font-size: 0.82rem;
-}}
-input[type="range"] {{
-  width: 100%; accent-color: #5865f2; cursor: pointer;
-}}
+}
+input[type="range"] { width: 100%; accent-color: #5865f2; cursor: pointer; }
 
-.mode-switch {{
-  display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
-}}
-.mode-btn {{
+.mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.mode-btn {
   padding: 8px; border-radius: 9px; border: 1px solid rgba(255,255,255,0.12);
   background: rgba(15, 19, 30, 0.9); color: #94a3b8; font-size: 0.8rem;
   font-weight: 600; cursor: pointer; font-family: inherit; transition: 0.15s;
-}}
-.mode-btn.active {{
-  background: rgba(88, 101, 242, 0.25); border-color: #6366f1; color: #fff;
-}}
+}
+.mode-btn.active { background: rgba(88, 101, 242, 0.25); border-color: #6366f1; color: #fff; }
 
-.keybind-box {{
+.keybind-box {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   background: rgba(11, 14, 22, 0.9); border: 1px solid rgba(255,255,255,0.12);
   border-radius: 10px; padding: 8px 10px;
-}}
-.kbd {{
+}
+.kbd {
   background: #1e293b; border: 1px solid #475569; border-bottom-width: 3px;
   color: #f8fafc; padding: 4px 12px; border-radius: 7px;
   font-size: 0.85rem; font-weight: 700; font-family: monospace;
-}}
+}
 
-/* Ses Seviye Göstergesi (VU Meter) */
-.meter-wrap {{
-  position: relative;
-  height: 16px;
-  background: rgba(10, 12, 18, 0.95);
-  border: 1px solid rgba(255,255,255,0.12);
-  border-radius: 999px;
-  overflow: hidden;
-}}
-.meter-fill {{
-  height: 100%;
-  width: 0%;
+.meter-wrap {
+  position: relative; height: 16px; background: rgba(10, 12, 18, 0.95);
+  border: 1px solid rgba(255,255,255,0.12); border-radius: 999px; overflow: hidden;
+}
+.meter-fill {
+  height: 100%; width: 0%;
   background: linear-gradient(90deg, #22c55e 0%, #eab308 72%, #ef4444 100%);
   transition: width 0.05s linear;
-}}
-.meter-thresh {{
+}
+.meter-thresh {
   position: absolute; top: 0; bottom: 0; width: 2px;
-  background: #f8fafc; box-shadow: 0 0 6px #fff;
-  left: 18%; pointer-events: none;
-}}
+  background: #f8fafc; box-shadow: 0 0 6px #fff; left: 18%; pointer-events: none;
+}
 
-.toggle-grid {{
-  display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
-}}
-.chk {{
+.toggle-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.chk {
   display: flex; align-items: center; gap: 7px;
   background: rgba(13, 16, 24, 0.85); border: 1px solid rgba(255,255,255,0.08);
   padding: 7px 9px; border-radius: 9px; font-size: 0.77rem; color: #cbd5e1; cursor: pointer;
-}}
-.chk input {{ accent-color: #5865f2; cursor: pointer; }}
+}
+.chk input { accent-color: #5865f2; cursor: pointer; }
 
-.log-box {{
-  margin-top: 8px;
-  font-size: 0.73rem;
-  color: #94a3b8;
-  background: rgba(10, 12, 18, 0.85);
-  border: 1px solid rgba(255,255,255,0.06);
-  border-radius: 9px;
-  padding: 8px 10px;
-  max-height: 76px;
-  overflow-y: auto;
-  line-height: 1.45;
-}}
+.log-box {
+  margin-top: 8px; font-size: 0.73rem; color: #94a3b8;
+  background: rgba(10, 12, 18, 0.85); border: 1px solid rgba(255,255,255,0.06);
+  border-radius: 9px; padding: 8px 10px; max-height: 82px; overflow-y: auto; line-height: 1.45;
+}
 </style>
 </head>
 <body>
@@ -1152,16 +1095,21 @@ input[type="range"] {{
     </div>
     <div class="tb-actions">
       <button class="btn btn-green" id="btnConnect">🎙️ Sese Bağlan</button>
+      <button class="btn" id="btnConnectListen" title="Mikrofon olmadan sadece dinlemek için bağlan">🎧 Dinleyici Gir</button>
       <button class="btn btn-danger-solid" id="btnDisconnect" style="display:none;">📞 Ayrıl</button>
-      <button class="btn" id="btnSyncPeers" style="display:none;" title="Odadaki kişileri yeniden tara">🔄 Yenile</button>
+      <button class="btn" id="btnSyncPeers" style="display:none;" title="Odadaki aktif kişileri yeniden tara">🔄 Yenile</button>
       <button class="btn btn-accent" id="btnPopout" title="Ayrı pencerede aç (sekmeler arasında gezerken ses kopmaz)">↗️ Ayrı Pencerede Aç</button>
     </div>
   </div>
 
-  <!-- Mikrofon İzin / Bilgi Uyarısı -->
+  <!-- Akıllı Mikrofon İzin & Çözüm Kutusu -->
   <div class="alert-banner" id="alertBanner">
-    <span id="alertMsg"></span>
-    <button class="btn btn-accent" id="btnAlertPopout">🚀 Tam Yetkili Ses Penceresini Aç</button>
+    <div id="alertMsg"></div>
+    <div class="alert-actions">
+      <button class="btn btn-accent" id="btnAlertPopout">🚀 Tam Yetkili Ses Penceresini Aç</button>
+      <button class="btn btn-green" id="btnAlertListen">🎧 Mikrofonsuz (Dinleyici) Bağlan</button>
+      <button class="btn" id="btnAlertRetry">🔄 Mikrofonu Tekrar Dene</button>
+    </div>
   </div>
 
   <!-- Ana Grid -->
@@ -1170,7 +1118,7 @@ input[type="range"] {{
     <div class="panel">
       <div class="panel-head">
         <span class="panel-title" id="peerCountTitle">Odadaki Katılımcılar (0)</span>
-        <span style="font-size:0.75rem; color:#64748b;" id="roomCodeHint">WebRTC P2P HD Ses</span>
+        <span style="font-size:0.75rem; color:#64748b;">WebRTC P2P HD Ses</span>
       </div>
 
       <div class="peers-grid" id="peersGrid"></div>
@@ -1262,32 +1210,38 @@ input[type="range"] {{
       <button class="btn" id="btnMute">🎤 Mikrofon Açık</button>
       <button class="btn" id="btnDeafen">🎧 Kulaklık Açık</button>
       <button class="btn" id="btnLoopback">🔊 Sesimi Test Et</button>
+      <button class="btn btn-green" id="btnEnableMic" style="display:none;">🎙️ Mikrofonu Etkinleştir</button>
     </div>
     <div class="dock-group" style="font-size:0.77rem; color:#94a3b8;">
-      <span>💡 Klavye kısayolunun çalışması için bu pencere odakta olmalı.</span>
+      <span>💡 Klavye kısayolu için bu pencere odakta olmalı.</span>
     </div>
   </div>
 </div>
 
 <script>
-const CFG = {cfg_json};
+// Pop-out açarken tertemiz şablon kullanmak için ilk HTML'i baştan sakla
+const CLEAN_HTML = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+const CFG = __CFG_JSON__;
 
 // Durum Değişkenleri
 let peer = null;
 let audioCtx = null;
 let rawStream = null;
+let micSourceNode = null;
 let inputGainNode = null;
 let txGainNode = null;
 let localAnalyser = null;
 let processedDest = null;
 let loopbackGain = null;
+let keepaliveOsc = null;
 
 let isConnected = false;
+let isListenOnly = false;
 let isMuted = false;
 let isDeafened = false;
 let isLoopback = false;
-let talkMode = localStorage.getItem('ekip_talk_mode') || 'ptt'; // 'ptt' | 'vad'
-let pttKey = JSON.parse(localStorage.getItem('ekip_ptt_key') || '{{"code":"KeyV","label":"V"}}');
+let talkMode = localStorage.getItem('ekip_talk_mode') || 'ptt';
+let pttKey = JSON.parse(localStorage.getItem('ekip_ptt_key') || '{"code":"KeyV","label":"V"}');
 let pttDelay = parseInt(localStorage.getItem('ekip_ptt_delay') || '200', 10);
 let vadThreshold = parseInt(localStorage.getItem('ekip_vad_thresh') || '18', 10);
 let micGainPct = parseInt(localStorage.getItem('ekip_mic_gain') || '100', 10);
@@ -1301,12 +1255,12 @@ let mySpeaking = false;
 let lastBroadcastSpeak = false;
 let connectStart = 0;
 let timerInterval = null;
+let heartbeatInterval = null;
 let rafId = null;
 
-// Bağlı Peer Haritaları
-const remotePeers = new Map(); // peerId -> {{ uid, name, color, call, conn, audioEl, gainNode, analyser, vol, localMute, speaking, muted, deafened, mode }}
+// Sadece gerçek bağlantı kuranlar connected=true olur -> hayalet / klon kart oluşmaz!
+const remotePeers = new Map();
 
-// DOM Elemanları
 const $ = (id) => document.getElementById(id);
 const peersGrid = $('peersGrid');
 const statusDot = $('statusDot');
@@ -1314,99 +1268,103 @@ const statusText = $('statusText');
 const timerText = $('timerText');
 const logBox = $('logBox');
 
-function addLog(msg) {{
-  const t = new Date().toLocaleTimeString('tr-TR', {{ hour: '2-digit', minute: '2-digit', second: '2-digit' }});
-  const line = document.createElement('div');
-  line.textContent = `[${{t}}] ${{msg}}`;
-  logBox.prepend(line);
-  while (logBox.children.length > 20) logBox.removeChild(logBox.lastChild);
-}}
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+}
 
-function setStatus(state, text) {{
+function addLog(msg) {
+  const t = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+  const line = document.createElement('div');
+  line.textContent = `[${t}] ${msg}`;
+  logBox.prepend(line);
+  while (logBox.children.length > 24) logBox.removeChild(logBox.lastChild);
+}
+
+function setStatus(state, text) {
   statusDot.className = 'status-dot ' + state;
   statusText.textContent = text;
-}}
+}
 
-function showAlert(msg) {{
-  $('alertMsg').textContent = msg;
+function showAlert(htmlMsg, showPopoutBtn) {
+  $('alertMsg').innerHTML = htmlMsg;
+  $('btnAlertPopout').style.display = showPopoutBtn ? 'inline-flex' : 'none';
   $('alertBanner').classList.add('show');
-}}
-function hideAlert() {{
+}
+function hideAlert() {
   $('alertBanner').classList.remove('show');
-}}
+}
 
-// Web Audio API Sentezli Discord/Telsiz Efektleri
-function playTone(type) {{
+function playTone(type) {
   if (!$('chkSfx').checked) return;
-  try {{
+  try {
     const ctx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
     const now = ctx.currentTime;
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
     osc.connect(g);
     g.connect(ctx.destination);
-    if (type === 'join') {{
+    if (type === 'join') {
       osc.type = 'sine';
       osc.frequency.setValueAtTime(520, now);
       osc.frequency.setValueAtTime(740, now + 0.08);
       g.gain.setValueAtTime(0.08, now);
       g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
       osc.start(now); osc.stop(now + 0.22);
-    }} else if (type === 'leave') {{
+    } else if (type === 'leave') {
       osc.type = 'sine';
       osc.frequency.setValueAtTime(640, now);
       osc.frequency.setValueAtTime(420, now + 0.08);
       g.gain.setValueAtTime(0.08, now);
       g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
       osc.start(now); osc.stop(now + 0.22);
-    }} else if (type === 'ptt_on') {{
+    } else if (type === 'ptt_on') {
       osc.type = 'triangle';
       osc.frequency.setValueAtTime(880, now);
       g.gain.setValueAtTime(0.045, now);
       g.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
       osc.start(now); osc.stop(now + 0.06);
-    }} else if (type === 'ptt_off') {{
+    } else if (type === 'ptt_off') {
       osc.type = 'triangle';
       osc.frequency.setValueAtTime(540, now);
       g.gain.setValueAtTime(0.035, now);
       g.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
       osc.start(now); osc.stop(now + 0.055);
-    }} else if (type === 'mute') {{
+    } else if (type === 'mute') {
       osc.type = 'sine';
       osc.frequency.setValueAtTime(360, now);
       g.gain.setValueAtTime(0.05, now);
       g.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
       osc.start(now); osc.stop(now + 0.1);
-    }}
-  }} catch (e) {{}}
-}}
+    }
+  } catch (e) {}
+}
 
-function formatKeyLabel(e) {{
-  const map = {{
+function formatKeyLabel(e) {
+  const map = {
     Space: 'SPACE (Boşluk)',
     ControlLeft: 'Sol CTRL', ControlRight: 'Sağ CTRL',
     AltLeft: 'Sol ALT', AltRight: 'Sağ ALT',
     ShiftLeft: 'Sol SHIFT', ShiftRight: 'Sağ SHIFT',
     CapsLock: 'CAPS LOCK', Tab: 'TAB', Backquote: '" / É',
-    Backslash: '\\\\', Enter: 'ENTER'
-  }};
+    Backslash: '\\', Enter: 'ENTER'
+  };
   if (map[e.code]) return map[e.code];
   if (e.code.startsWith('Key')) return e.code.slice(3);
   if (e.code.startsWith('Digit')) return e.code.slice(5);
   return e.code;
-}}
+}
 
-function syncModeUI() {{
+function syncModeUI() {
   const isPtt = talkMode === 'ptt';
   $('modePtt').classList.toggle('active', isPtt);
   $('modeVad').classList.toggle('active', !isPtt);
   $('pttSettingsBox').style.display = isPtt ? 'flex' : 'none';
   $('vadSettingsBox').style.display = isPtt ? 'none' : 'flex';
-  $('pttZone').style.display = isPtt ? 'flex' : 'none';
+  $('pttZone').style.display = (isPtt && !isListenOnly) ? 'flex' : 'none';
   $('meterThresh').style.display = isPtt ? 'none' : 'block';
   $('meterThresh').style.left = vadThreshold + '%';
   $('keyDisplay').textContent = pttKey.label;
-  $('pttSubLabel').textContent = `Klavye kısayolu: [${{pttKey.label}}] — Veya bu alana basılı tut`;
+  $('pttSubLabel').textContent = `Klavye kısayolu: [${pttKey.label}] — Veya bu alana basılı tut`;
   $('delayVal').textContent = pttDelay + ' ms';
   $('rangeDelay').value = pttDelay;
   $('vadVal').textContent = vadThreshold + '%';
@@ -1416,269 +1374,349 @@ function syncModeUI() {{
   localStorage.setItem('ekip_talk_mode', talkMode);
   broadcastState();
   renderPeers();
-}}
+}
 
-function renderPeers() {{
+function renderPeers() {
   peersGrid.innerHTML = '';
   let count = 0;
 
-  // 1. Kendi Kartım
-  if (isConnected) {{
+  if (isConnected) {
     count++;
     const card = document.createElement('div');
     card.className = 'peer-card' + (mySpeaking ? ' speaking' : '');
     card.id = 'card-self';
     const tags = [];
     if (isDeafened) tags.push('<span class="ptag muted">🔇 Sağır</span>');
+    else if (isListenOnly) tags.push('<span class="ptag listen">🎧 Dinleyici</span>');
     else if (isMuted) tags.push('<span class="ptag muted">🔇 Susturuldu</span>');
     else if (mySpeaking) tags.push('<span class="ptag live">🎙️ Konuşuyor</span>');
-    else tags.push(`<span class="ptag ptt">${{talkMode === 'ptt' ? 'PTT: ' + pttKey.label : 'Açık Mic'}}</span>`);
+    else tags.push(`<span class="ptag ptt">${talkMode === 'ptt' ? 'PTT: ' + pttKey.label : 'Açık Mic'}</span>`);
 
     card.innerHTML = `
-      <div class="peer-avatar" style="background:${{CFG.myColor}}">${{CFG.myName.charAt(0).toUpperCase()}}</div>
-      <div class="peer-name">${{escapeHtml(CFG.myName)}} (Sen)</div>
-      <div class="peer-tags">${{tags.join('')}}</div>
+      <div class="peer-avatar" style="background:${CFG.myColor}">${escapeHtml(CFG.myName.charAt(0).toUpperCase())}</div>
+      <div class="peer-name">${escapeHtml(CFG.myName)} (Sen)</div>
+      <div class="peer-tags">${tags.join('')}</div>
     `;
     peersGrid.appendChild(card);
-  }}
+  }
 
-  // 2. Uzak Katılımcılar
-  remotePeers.forEach((p, pid) => {{
+  // SADECE gerçekten bağlı (connected === true) olan katılımcıları çiz
+  remotePeers.forEach((p, pid) => {
+    if (!p.connected || pid === CFG.myPeerId) return;
     count++;
     const card = document.createElement('div');
-    card.className = 'peer-card' + (p.speaking && !p.localMute && !isDeafened ? ' speaking' : '');
+    card.className = 'peer-card' + (p.speaking && !p.localMute && !isDeafened && !p.listenOnly ? ' speaking' : '');
     card.id = 'card-' + pid;
 
     const tags = [];
     if (p.deafened) tags.push('<span class="ptag muted">🔇 Sağır</span>');
+    else if (p.listenOnly) tags.push('<span class="ptag listen">🎧 Dinleyici</span>');
     else if (p.muted) tags.push('<span class="ptag muted">🔇 Susturuldu</span>');
     else if (p.speaking) tags.push('<span class="ptag live">🎙️ Konuşuyor</span>');
     else tags.push('<span class="ptag">Bağlı</span>');
 
     const initChar = (p.name || '?').charAt(0).toUpperCase();
     card.innerHTML = `
-      <div class="peer-avatar" style="background:${{p.color || '#38bdf8'}}">${{escapeHtml(initChar)}}</div>
-      <div class="peer-name">${{escapeHtml(p.name || 'Üye')}}</div>
-      <div class="peer-tags">${{tags.join('')}}</div>
+      <div class="peer-avatar" style="background:${p.color || '#38bdf8'}">${escapeHtml(initChar)}</div>
+      <div class="peer-name">${escapeHtml(p.name || 'Üye')}</div>
+      <div class="peer-tags">${tags.join('')}</div>
       <div class="peer-vol">
-        <button class="peer-mute-mini ${{p.localMute ? 'off' : ''}}" data-pid="${{pid}}" title="Bu kişiyi kendin için sustur">${{p.localMute ? '🔇' : '🔊'}}</button>
-        <input type="range" min="0" max="200" step="5" value="${{p.vol}}" data-pid="${{pid}}" />
-        <span style="min-width:30px;text-align:right;">${{p.vol}}%</span>
+        <button class="peer-mute-mini ${p.localMute ? 'off' : ''}" title="Bu kişiyi kendin için sustur">${p.localMute ? '🔇' : '🔊'}</button>
+        <input type="range" min="0" max="200" step="5" value="${p.vol}" />
+        <span style="min-width:30px;text-align:right;">${p.vol}%</span>
       </div>
     `;
 
     const muteBtn = card.querySelector('.peer-mute-mini');
     const volSlider = card.querySelector('input[type="range"]');
     const volSpan = card.querySelector('.peer-vol span');
-    muteBtn.addEventListener('click', () => {{
+    muteBtn.addEventListener('click', () => {
       p.localMute = !p.localMute;
       applyRemoteGain(p);
       renderPeers();
-    }});
-    volSlider.addEventListener('input', (ev) => {{
+    });
+    volSlider.addEventListener('input', (ev) => {
       p.vol = parseInt(ev.target.value, 10);
       volSpan.textContent = p.vol + '%';
       applyRemoteGain(p);
-    }});
+    });
     peersGrid.appendChild(card);
-  }});
+  });
 
-  if (count === 0) {{
-    peersGrid.innerHTML = '<div style="grid-column:1/-1; text-align:center; padding:60px 10px; color:#64748b; font-size:0.88rem;">Henüz sese bağlı değilsin. Yukarıdan <strong>"🎙️ Sese Bağlan"</strong> butonuna bas.</div>';
-  }}
-  $('peerCountTitle').textContent = `Odadaki Katılımcılar (${{count}})`;
-}}
+  if (count === 0) {
+    peersGrid.innerHTML = '<div style="grid-column:1/-1; text-align:center; padding:60px 10px; color:#64748b; font-size:0.88rem;">Henüz sese bağlı değilsin. Yukarıdan <strong>"🎙️ Sese Bağlan"</strong> (veya mikrofonsuz <strong>"🎧 Dinleyici Gir"</strong>) butonuna bas.</div>';
+  }
+  $('peerCountTitle').textContent = `Odadaki Katılımcılar (${count})`;
+}
 
-function escapeHtml(s) {{
-  return String(s).replace(/[&<>"']/g, m => ({{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}}[m]));
-}}
-
-function applyRemoteGain(p) {{
+function applyRemoteGain(p) {
   if (!p.gainNode || !audioCtx) return;
   const g = (isDeafened || p.localMute) ? 0 : (p.vol / 100);
   p.gainNode.gain.setTargetAtTime(g, audioCtx.currentTime, 0.02);
-}}
+}
 
-function applyAllRemoteGains() {{
+function applyAllRemoteGains() {
   remotePeers.forEach(p => applyRemoteGain(p));
-}}
+}
 
-function broadcastState() {{
-  const payload = {{
-    type: 'state',
+function makeStatePayload(kind) {
+  return {
+    type: kind || 'state',
     uid: CFG.myUid,
     name: CFG.myName,
     color: CFG.myColor,
     speaking: mySpeaking,
     muted: isMuted,
     deafened: isDeafened,
+    listenOnly: isListenOnly,
     mode: talkMode
-  }};
-  remotePeers.forEach(p => {{
-    if (p.conn && p.conn.open) {{
-      try {{ p.conn.send(payload); }} catch (e) {{}}
-    }}
-  }});
-}}
+  };
+}
 
-async function refreshMicList() {{
-  try {{
+function broadcastState(kind) {
+  const payload = makeStatePayload(kind);
+  remotePeers.forEach(p => {
+    if (p.conn && p.conn.open) {
+      try { p.conn.send(payload); } catch (e) {}
+    }
+  });
+}
+
+async function refreshMicList() {
+  try {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
     const devs = await navigator.mediaDevices.enumerateDevices();
     const mics = devs.filter(d => d.kind === 'audioinput');
     const sel = $('micSelect');
     const cur = sel.value;
     sel.innerHTML = '<option value="">Varsayılan Mikrofon</option>';
-    mics.forEach((m, i) => {{
+    mics.forEach((m, i) => {
       const opt = document.createElement('option');
       opt.value = m.deviceId;
-      opt.textContent = m.label || `Mikrofon ${{i + 1}}`;
+      opt.textContent = m.label || `Mikrofon ${i + 1}`;
       sel.appendChild(opt);
-    }});
+    });
     if (cur) sel.value = cur;
-  }} catch (e) {{}}
-}}
+  } catch (e) {}
+}
 
-async function setupLocalAudio() {{
-  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {{
-    throw new Error('NO_MEDIA_API');
-  }}
+function initAudioGraphBase() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }
+  if (!processedDest) {
+    processedDest = audioCtx.createMediaStreamDestination();
+    // WebRTC'nin dinleyici modunda bile aktif ses kanalı taşıması için 0 kazançlı sessiz sinyal
+    keepaliveOsc = audioCtx.createOscillator();
+    const silentGain = audioCtx.createGain();
+    silentGain.gain.value = 0;
+    keepaliveOsc.connect(silentGain);
+    silentGain.connect(processedDest);
+    keepaliveOsc.start();
+  }
+  if (!inputGainNode) {
+    inputGainNode = audioCtx.createGain();
+    inputGainNode.gain.value = micGainPct / 100;
+    localAnalyser = audioCtx.createAnalyser();
+    localAnalyser.fftSize = 512;
+    txGainNode = audioCtx.createGain();
+    txGainNode.gain.value = 0;
+    loopbackGain = audioCtx.createGain();
+    loopbackGain.gain.value = isLoopback ? 0.85 : 0;
+
+    inputGainNode.connect(localAnalyser);
+    inputGainNode.connect(txGainNode);
+    txGainNode.connect(processedDest);
+    txGainNode.connect(loopbackGain);
+    loopbackGain.connect(audioCtx.destination);
+  }
+}
+
+async function attachMicrophone() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    const e = new Error('Tarayıcı mikrofon API desteklemiyor veya HTTPS bağlantısı yok.');
+    e.name = 'NoMediaApi';
+    throw e;
+  }
   const devId = $('micSelect').value;
-  const constraints = {{
-    audio: {{
-      deviceId: devId ? {{ exact: devId }} : undefined,
+  const preferred = {
+    audio: {
+      deviceId: devId ? { exact: devId } : undefined,
       echoCancellation: $('chkEcho').checked,
       noiseSuppression: $('chkNoise').checked,
       autoGainControl: $('chkAgc').checked,
-    }},
+    },
     video: false
-  }};
-  rawStream = await navigator.mediaDevices.getUserMedia(constraints);
+  };
+
+  let stream = null;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia(preferred);
+  } catch (firstErr) {
+    // Bazı USB/Bluetooth kulaklıklar strict filtrelerde hata verebilir; yalın modda tekrar dene
+    if (firstErr.name === 'OverconstrainedError' || firstErr.name === 'ConstraintNotSatisfiedError' || devId) {
+      stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+    } else {
+      throw firstErr;
+    }
+  }
+
+  if (rawStream) {
+    rawStream.getTracks().forEach(t => t.stop());
+  }
+  if (micSourceNode) {
+    try { micSourceNode.disconnect(); } catch (e) {}
+  }
+
+  rawStream = stream;
   await refreshMicList();
-
-  if (!audioCtx) {{
-    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-  }}
+  initAudioGraphBase();
   if (audioCtx.state === 'suspended') await audioCtx.resume();
+  micSourceNode = audioCtx.createMediaStreamSource(rawStream);
+  micSourceNode.connect(inputGainNode);
+  isListenOnly = false;
+  $('btnEnableMic').style.display = 'none';
+}
 
-  const src = audioCtx.createMediaStreamSource(rawStream);
-  inputGainNode = audioCtx.createGain();
-  inputGainNode.gain.value = micGainPct / 100;
+function explainMicError(err) {
+  const inIframe = (window.self !== window.top);
+  const name = (err && err.name) || '';
+  if (inIframe && (name === 'NotAllowedError' || name === 'SecurityError' || name === 'PermissionDeniedError')) {
+    return {
+      html: '<strong>Mikrofon gömülü pencere içinde engellendi.</strong> Sağdaki <em>"🚀 Tam Yetkili Ses Penceresini Aç"</em> butonuna basarak sorunsuz bağlanabilir, ya da hemen <em>"🎧 Mikrofonsuz Bağlan"</em> ile dinlemeye geçebilirsin.',
+      showPop: true
+    };
+  }
+  if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+    return {
+      html: '<strong>Tarayıcı mikrofon iznini reddetti.</strong> Adres çubuğunun solundaki <strong>kilit / ayar simgesine</strong> tıkla → <strong>Mikrofon → İzin Ver</strong> yapıp <em>"Mikrofonu Tekrar Dene"</em> butonuna bas. (İstersen şimdi <strong>Dinleyici Modu</strong> ile katılabilirsin.)',
+      showPop: inIframe
+    };
+  }
+  if (name === 'NotFoundError' || name === 'DevicesNotFoundError') {
+    return {
+      html: '<strong>Takılı mikrofon bulunamadı.</strong> Kulaklık/mikrofon kablosunu kontrol et veya <strong>Dinleyici Modu</strong> ile girip arkadaşlarını dinle.',
+      showPop: false
+    };
+  }
+  if (name === 'NotReadableError' || name === 'TrackStartError') {
+    return {
+      html: '<strong>Mikrofon başka bir uygulama tarafından kullanılıyor</strong> veya Windows <em>Ayarlar → Gizlilik → Mikrofon</em> izni kapalı. Diğer uygulamayı kapatıp tekrar dene ya da <strong>Dinleyici Modu</strong> ile katıl.',
+      showPop: false
+    };
+  }
+  return {
+    html: `<strong>Mikrofon başlatılamadı (${escapeHtml(name || 'Hata')}).</strong> İstersen <strong>Ayrı Pencerede Aç</strong> veya <strong>Dinleyici Modu</strong> ile bağlanabilirsin.`,
+    showPop: inIframe
+  };
+}
 
-  localAnalyser = audioCtx.createAnalyser();
-  localAnalyser.fftSize = 512;
-
-  txGainNode = audioCtx.createGain();
-  txGainNode.gain.value = 0;
-
-  processedDest = audioCtx.createMediaStreamDestination();
-
-  loopbackGain = audioCtx.createGain();
-  loopbackGain.gain.value = isLoopback ? 0.85 : 0;
-
-  src.connect(inputGainNode);
-  inputGainNode.connect(localAnalyser);
-  inputGainNode.connect(txGainNode);
-  txGainNode.connect(processedDest);
-  txGainNode.connect(loopbackGain);
-  loopbackGain.connect(audioCtx.destination);
-}}
-
-function startAudioLoop() {{
+function startAudioLoop() {
   const data = new Uint8Array(localAnalyser.fftSize);
-  function tick() {{
+  function tick() {
     if (!isConnected || !localAnalyser) return;
-    localAnalyser.getByteTimeDomainData(data);
-    let sum = 0;
-    for (let i = 0; i < data.length; i++) {{
-      const v = (data[i] - 128) / 128;
-      sum += v * v;
-    }}
-    const rms = Math.sqrt(sum / data.length);
-    const level = Math.min(100, Math.round(rms * 280));
+
+    let level = 0;
+    if (!isListenOnly && rawStream) {
+      localAnalyser.getByteTimeDomainData(data);
+      let sum = 0;
+      for (let i = 0; i < data.length; i++) {
+        const v = (data[i] - 128) / 128;
+        sum += v * v;
+      }
+      const rms = Math.sqrt(sum / data.length);
+      level = Math.min(100, Math.round(rms * 280));
+    }
     $('meterFill').style.width = level + '%';
-    $('dbText').textContent = level > 3 ? (level + '%') : 'Sessiz';
+    $('dbText').textContent = isListenOnly ? 'Dinleyici' : (level > 3 ? (level + '%') : 'Sessiz');
 
     let wantTx = false;
-    if (!isMuted && !isDeafened) {{
-      if (talkMode === 'ptt') {{
+    if (!isListenOnly && !isMuted && !isDeafened) {
+      if (talkMode === 'ptt') {
         wantTx = pttHeld || pttTailActive;
-      }} else {{
+      } else {
         const now = performance.now();
         if (level >= vadThreshold) vadHangUntil = now + 350;
         wantTx = now < vadHangUntil;
-      }}
-    }}
+      }
+    }
 
-    if (txGainNode && audioCtx) {{
+    if (txGainNode && audioCtx) {
       txGainNode.gain.setTargetAtTime(wantTx ? 1.0 : 0.0, audioCtx.currentTime, 0.015);
-    }}
+    }
 
     const nowSpeaking = wantTx && (talkMode === 'ptt' ? true : level >= Math.max(3, vadThreshold - 5));
-    if (nowSpeaking !== mySpeaking) {{
+    if (nowSpeaking !== mySpeaking) {
       mySpeaking = nowSpeaking;
       const selfCard = $('card-self');
       if (selfCard) selfCard.classList.toggle('speaking', mySpeaking);
       $('btnPttHold').classList.toggle('transmitting', talkMode === 'ptt' && wantTx);
-      if (mySpeaking !== lastBroadcastSpeak) {{
+      if (mySpeaking !== lastBroadcastSpeak) {
         lastBroadcastSpeak = mySpeaking;
-        broadcastState();
-      }}
-    }}
+        broadcastState('state');
+      }
+    }
 
-    // Uzak konuşanların ses aktivitesini yerelden de ölç
-    remotePeers.forEach((p, pid) => {{
-      if (p.analyser && !p.localMute && !isDeafened) {{
+    remotePeers.forEach((p, pid) => {
+      if (p.connected && p.analyser && !p.localMute && !isDeafened) {
         const rbuf = new Uint8Array(p.analyser.fftSize);
         p.analyser.getByteTimeDomainData(rbuf);
         let rs = 0;
-        for (let j = 0; j < rbuf.length; j++) {{
+        for (let j = 0; j < rbuf.length; j++) {
           const rv = (rbuf[j] - 128) / 128;
           rs += rv * rv;
-        }}
+        }
         const rlvl = Math.sqrt(rs / rbuf.length) * 280;
         const card = $('card-' + pid);
-        if (card) card.classList.toggle('speaking', (p.speaking || rlvl > 6) && !p.muted && !p.deafened);
-      }}
-    }});
+        if (card) card.classList.toggle('speaking', (p.speaking || rlvl > 6) && !p.muted && !p.deafened && !p.listenOnly);
+      }
+    });
 
     rafId = requestAnimationFrame(tick);
-  }}
+  }
   rafId = requestAnimationFrame(tick);
-}}
+}
 
-function ensureRemoteEntry(pid, meta) {{
-  if (!remotePeers.has(pid)) {{
-    const known = CFG.allMemberPeers.find(x => x.peerId === pid) || {{}};
-    remotePeers.set(pid, {{
-      uid: (meta && meta.uid) || known.uid || 0,
-      name: (meta && meta.name) || known.name || 'Üye',
-      color: (meta && meta.color) || known.color || '#38bdf8',
+// DİKKAT: remoteMeta SADECE karşı taraftan gelen gerçek metadata olduğunda verilir!
+function ensureRemoteEntry(pid, remoteMeta) {
+  const known = CFG.allMemberPeers.find(x => x.peerId === pid) || {};
+  if (!remotePeers.has(pid)) {
+    remotePeers.set(pid, {
+      uid: (remoteMeta && remoteMeta.uid) || known.uid || 0,
+      name: (remoteMeta && remoteMeta.name) || known.name || 'Üye',
+      color: (remoteMeta && remoteMeta.color) || known.color || '#38bdf8',
+      connected: false,
+      announced: false,
+      lastSeen: Date.now(),
       call: null, conn: null, audioEl: null, gainNode: null, analyser: null,
-      vol: 100, localMute: false, speaking: false, muted: false, deafened: false, mode: 'ptt'
-    }});
-  }} else if (meta) {{
+      vol: 100, localMute: false, speaking: false, muted: false, deafened: false, listenOnly: false, mode: 'ptt'
+    });
+  } else if (remoteMeta) {
     const p = remotePeers.get(pid);
-    if (meta.name) p.name = meta.name;
-    if (meta.color) p.color = meta.color;
-    if (meta.uid) p.uid = meta.uid;
-  }}
+    if (remoteMeta.name) p.name = remoteMeta.name;
+    if (remoteMeta.color) p.color = remoteMeta.color;
+    if (remoteMeta.uid) p.uid = remoteMeta.uid;
+  }
   return remotePeers.get(pid);
-}}
+}
 
-function attachRemoteStream(pid, stream) {{
-  const p = ensureRemoteEntry(pid);
-  if (p.audioEl) {{
-    try {{ p.audioEl.pause(); p.audioEl.srcObject = null; }} catch (e) {{}}
-  }}
+function attachRemoteStream(pid, stream) {
+  const p = ensureRemoteEntry(pid, null);
+  p.connected = true;
+  p.lastSeen = Date.now();
+
+  if (p.audioEl) {
+    try { p.audioEl.pause(); p.audioEl.srcObject = null; } catch (e) {}
+  }
   const el = document.createElement('audio');
   el.srcObject = stream;
   el.autoplay = true;
   el.playsInline = true;
-  el.muted = true; // Sesi Web Audio GainNode üzerinden vereceğiz (%200 destekli)
-  el.play().catch(() => {{}});
+  el.muted = true;
+  el.play().catch(() => {});
   p.audioEl = el;
 
-  try {{
+  try {
     const src = audioCtx.createMediaStreamSource(stream);
     const gain = audioCtx.createGain();
     const analyser = audioCtx.createAnalyser();
@@ -1689,368 +1727,472 @@ function attachRemoteStream(pid, stream) {{
     p.gainNode = gain;
     p.analyser = analyser;
     applyRemoteGain(p);
-  }} catch (e) {{
-    // Fallback: doğrudan <audio> oynat
+  } catch (e) {
     el.muted = isDeafened || p.localMute;
-  }}
-  renderPeers();
-}}
+  }
 
-function setupDataConn(c) {{
+  if (!p.announced) {
+    p.announced = true;
+    addLog(`${p.name} ile ses bağlantısı kuruldu.`);
+    playTone('join');
+  }
+  renderPeers();
+}
+
+function setupDataConn(c, isIncoming) {
   const pid = c.peer;
-  const p = ensureRemoteEntry(pid, c.metadata);
+  if (pid === CFG.myPeerId) return;
+  const p = ensureRemoteEntry(pid, isIncoming ? c.metadata : null);
+  if (p.conn && p.conn !== c) {
+    try { p.conn.close(); } catch (e) {}
+  }
   p.conn = c;
-  c.on('open', () => {{
-    c.send({{
-      type: 'state', uid: CFG.myUid, name: CFG.myName, color: CFG.myColor,
-      speaking: mySpeaking, muted: isMuted, deafened: isDeafened, mode: talkMode
-    }});
-  }});
-  c.on('data', (msg) => {{
-    if (msg && msg.type === 'state') {{
+
+  c.on('open', () => {
+    p.connected = true;
+    p.lastSeen = Date.now();
+    try { c.send(makeStatePayload('state')); } catch (e) {}
+    renderPeers();
+  });
+
+  c.on('data', (msg) => {
+    if (!msg) return;
+    if (msg.type === 'bye') {
+      removePeer(pid);
+      return;
+    }
+    if (msg.type === 'state' || msg.type === 'ping') {
       const entry = ensureRemoteEntry(pid, msg);
+      entry.connected = true;
+      entry.lastSeen = Date.now();
       entry.speaking = !!msg.speaking;
       entry.muted = !!msg.muted;
       entry.deafened = !!msg.deafened;
+      entry.listenOnly = !!msg.listenOnly;
       entry.mode = msg.mode || 'ptt';
       renderPeers();
-    }}
-  }});
-  c.on('close', () => removePeer(pid));
-}}
+    }
+  });
 
-function setupMediaCall(call) {{
+  c.on('close', () => {
+    const cur = remotePeers.get(pid);
+    if (cur && cur.conn === c) {
+      cur.conn = null;
+      if (!cur.call || !cur.call.open) removePeer(pid);
+    }
+  });
+}
+
+function setupMediaCall(call, isIncoming) {
   const pid = call.peer;
-  const p = ensureRemoteEntry(pid, call.metadata);
+  if (pid === CFG.myPeerId) return;
+  const p = ensureRemoteEntry(pid, isIncoming ? call.metadata : null);
+  if (p.call && p.call !== call) {
+    try { p.call.close(); } catch (e) {}
+  }
   p.call = call;
-  call.on('stream', (remoteStream) => {{
-    attachRemoteStream(pid, remoteStream);
-    addLog(`${{p.name}} ile ses bağlantısı kuruldu.`);
-  }});
-  call.on('close', () => removePeer(pid));
-  call.on('error', () => removePeer(pid));
-}}
 
-function removePeer(pid) {{
+  call.on('stream', (remoteStream) => {
+    attachRemoteStream(pid, remoteStream);
+  });
+
+  call.on('close', () => {
+    const cur = remotePeers.get(pid);
+    if (cur && cur.call === call) {
+      cur.call = null;
+      if (!cur.conn || !cur.conn.open) removePeer(pid);
+    }
+  });
+
+  call.on('error', () => {
+    const cur = remotePeers.get(pid);
+    if (cur && cur.call === call) {
+      cur.call = null;
+      if (!cur.connected) remotePeers.delete(pid);
+    }
+  });
+}
+
+function removePeer(pid) {
   const p = remotePeers.get(pid);
   if (!p) return;
-  try {{ if (p.audioEl) {{ p.audioEl.pause(); p.audioEl.srcObject = null; }} }} catch (e) {{}}
-  try {{ if (p.call) p.call.close(); }} catch (e) {{}}
-  try {{ if (p.conn) p.conn.close(); }} catch (e) {{}}
+  const wasConnected = p.connected;
+  const oldName = p.name;
+  try { if (p.audioEl) { p.audioEl.pause(); p.audioEl.srcObject = null; } } catch (e) {}
+  try { if (p.call) p.call.close(); } catch (e) {}
+  try { if (p.conn) p.conn.close(); } catch (e) {}
   remotePeers.delete(pid);
-  addLog(`${{p.name}} kanaldan ayrıldı.`);
-  playTone('leave');
-  renderPeers();
-}}
+  if (wasConnected) {
+    addLog(`${oldName} kanaldan ayrıldı.`);
+    playTone('leave');
+    renderPeers();
+  }
+}
 
-function callTargetPeer(target) {{
+function callTargetPeer(target) {
   if (!peer || !isConnected || target.peerId === CFG.myPeerId) return;
-  if (remotePeers.has(target.peerId) && remotePeers.get(target.peerId).call) return;
-  const meta = {{ uid: CFG.myUid, name: CFG.myName, color: CFG.myColor }};
-  try {{
-    const call = peer.call(target.peerId, processedDest.stream, {{ metadata: meta }});
-    if (call) setupMediaCall(call);
-    const dc = peer.connect(target.peerId, {{ metadata: meta }});
-    if (dc) setupDataConn(dc);
-  }} catch (e) {{}}
-}}
+  const existing = remotePeers.get(target.peerId);
+  if (existing && existing.connected && existing.call) return;
 
-function discoverPeers() {{
-  const targets = CFG.allMemberPeers.filter(x => x.peerId !== CFG.myPeerId);
-  targets.forEach(t => callTargetPeer(t));
-}}
+  const myMeta = { uid: CFG.myUid, name: CFG.myName, color: CFG.myColor };
+  try {
+    const call = peer.call(target.peerId, processedDest.stream, { metadata: myMeta });
+    if (call) setupMediaCall(call, false);
+    const dc = peer.connect(target.peerId, { metadata: myMeta });
+    if (dc) setupDataConn(dc, false);
+  } catch (e) {}
+}
 
-async function connectVoice() {{
+function discoverPeers() {
+  CFG.allMemberPeers
+    .filter(x => x.peerId !== CFG.myPeerId)
+    .forEach(t => callTargetPeer(t));
+}
+
+async function connectVoice(listenOnlyMode) {
   if (isConnected) return;
   hideAlert();
-  if (typeof Peer === 'undefined') {{
+  if (typeof Peer === 'undefined') {
     setStatus('error', 'WebRTC kütüphanesi yüklenemedi');
     addLog('PeerJS yüklenemedi. İnternet bağlantını kontrol et.');
     return;
-  }}
+  }
 
-  setStatus('connecting', 'Mikrofon başlatılıyor…');
-  try {{
-    await setupLocalAudio();
-  }} catch (err) {{
-    setStatus('error', 'Mikrofon izni alınamadı');
-    addLog('Mikrofon erişimi engellendi: ' + (err.message || err.name));
-    showAlert('Tarayıcı gömülü çerçeve içinde mikrofon iznini engelledi veya izin verilmedi. "Tam Yetkili Ses Penceresini Aç" butonuna basarak sorunsuz bağlanabilirsin.');
-    return;
-  }}
+  initAudioGraphBase();
+  if (audioCtx.state === 'suspended') {
+    try { await audioCtx.resume(); } catch (e) {}
+  }
+
+  if (listenOnlyMode) {
+    isListenOnly = true;
+    $('btnEnableMic').style.display = 'inline-flex';
+    addLog('Dinleyici modunda (mikrofonsuz) bağlanılıyor…');
+  } else {
+    setStatus('connecting', 'Mikrofon başlatılıyor…');
+    try {
+      await attachMicrophone();
+    } catch (err) {
+      setStatus('error', 'Mikrofon izni alınamadı');
+      addLog('Mikrofon erişimi başarısız: ' + (err.name || err.message));
+      const info = explainMicError(err);
+      showAlert(info.html, info.showPop);
+      return;
+    }
+  }
 
   setStatus('connecting', 'Ses sunucusuna bağlanılıyor…');
-  peer = new Peer(CFG.myPeerId, {{
+  peer = new Peer(CFG.myPeerId, {
     debug: 0,
-    config: {{
+    config: {
       iceServers: [
-        {{ urls: 'stun:stun.l.google.com:19302' }},
-        {{ urls: 'stun:stun1.l.google.com:19302' }},
-        {{ urls: 'stun:stun2.l.google.com:19302' }},
-        {{ urls: 'stun:stun3.l.google.com:19302' }},
-        {{ urls: 'stun:global.stun.twilio.com:3478' }}
+        { urls: 'stun:stun.l.google.com:19302' },
+        { urls: 'stun:stun1.l.google.com:19302' },
+        { urls: 'stun:stun2.l.google.com:19302' },
+        { urls: 'stun:stun3.l.google.com:19302' },
+        { urls: 'stun:global.stun.twilio.com:3478' }
       ]
-    }}
-  }});
+    }
+  });
 
-  peer.on('open', () => {{
+  peer.on('open', () => {
     isConnected = true;
     connectStart = Date.now();
     $('btnConnect').style.display = 'none';
+    $('btnConnectListen').style.display = 'none';
     $('btnDisconnect').style.display = 'inline-flex';
     $('btnSyncPeers').style.display = 'inline-flex';
-    setStatus('connected', 'Bağlı · HD Ses');
-    addLog(`"${{CFG.channelName}}" kanalına bağlandın.`);
+    setStatus('connected', isListenOnly ? 'Bağlı · Dinleyici Modu' : 'Bağlı · HD Ses');
+    addLog(`"${CFG.channelName}" kanalına bağlandın.`);
     playTone('join');
-    renderPeers();
+    syncModeUI();
     startAudioLoop();
     discoverPeers();
 
-    timerInterval = setInterval(() => {{
+    timerInterval = setInterval(() => {
       const s = Math.floor((Date.now() - connectStart) / 1000);
       const mm = String(Math.floor(s / 60)).padStart(2, '0');
       const ss = String(s % 60).padStart(2, '0');
-      timerText.textContent = `· ${{mm}}:${{ss}}`;
-    }}, 1000);
-  }});
+      timerText.textContent = `· ${mm}:${ss}`;
+    }, 1000);
 
-  peer.on('call', (incomingCall) => {{
+    // Canlı kalp atışı + kopan hayalet bağlantıları temizleme
+    heartbeatInterval = setInterval(() => {
+      broadcastState('ping');
+      const now = Date.now();
+      remotePeers.forEach((p, pid) => {
+        if (p.connected && now - p.lastSeen > 16000) {
+          removePeer(pid);
+        }
+      });
+    }, 4000);
+  });
+
+  peer.on('call', (incomingCall) => {
     incomingCall.answer(processedDest.stream);
-    setupMediaCall(incomingCall);
-    playTone('join');
-  }});
+    setupMediaCall(incomingCall, true);
+  });
 
-  peer.on('connection', (dc) => {{
-    setupDataConn(dc);
-  }});
+  peer.on('connection', (dc) => {
+    setupDataConn(dc, true);
+  });
 
-  peer.on('error', (err) => {{
-    if (err.type === 'peer-unavailable') return; // Çevrimdışı grup üyeleri normaldir
-    if (err.type === 'unavailable-id') {{
-      setStatus('error', 'Bu kanalda zaten başka bir pencerede bağlısın');
+  peer.on('error', (err) => {
+    if (err.type === 'peer-unavailable') return;
+    if (err.type === 'unavailable-id') {
+      setStatus('error', 'Bu kanalda başka bir pencerede zaten bağlısın');
       addLog('Aynı hesap başka bir sekmede/pencerede bu ses kanalında aktif.');
       disconnectVoice(true);
       return;
-    }}
+    }
     addLog('Bağlantı uyarısı: ' + err.type);
-  }});
-}}
+  });
+}
 
-function disconnectVoice(silent) {{
+function disconnectVoice(silent) {
+  if (isConnected) {
+    broadcastState('bye');
+  }
   isConnected = false;
+  isListenOnly = false;
   pttHeld = false;
   pttTailActive = false;
   mySpeaking = false;
   if (rafId) cancelAnimationFrame(rafId);
   if (timerInterval) clearInterval(timerInterval);
+  if (heartbeatInterval) clearInterval(heartbeatInterval);
   timerText.textContent = '';
 
-  remotePeers.forEach((p, pid) => {{
-    try {{ if (p.audioEl) {{ p.audioEl.pause(); p.audioEl.srcObject = null; }} }} catch (e) {{}}
-    try {{ if (p.call) p.call.close(); }} catch (e) {{}}
-    try {{ if (p.conn) p.conn.close(); }} catch (e) {{}}
-  }});
+  remotePeers.forEach((p) => {
+    try { if (p.audioEl) { p.audioEl.pause(); p.audioEl.srcObject = null; } } catch (e) {}
+    try { if (p.call) p.call.close(); } catch (e) {}
+    try { if (p.conn) p.conn.close(); } catch (e) {}
+  });
   remotePeers.clear();
 
-  if (peer) {{ try {{ peer.destroy(); }} catch (e) {{}} peer = null; }}
-  if (rawStream) {{ rawStream.getTracks().forEach(t => t.stop()); rawStream = null; }}
+  if (peer) { try { peer.destroy(); } catch (e) {} peer = null; }
+  if (rawStream) { rawStream.getTracks().forEach(t => t.stop()); rawStream = null; }
+  if (micSourceNode) { try { micSourceNode.disconnect(); } catch (e) {} micSourceNode = null; }
 
   $('btnConnect').style.display = 'inline-flex';
+  $('btnConnectListen').style.display = 'inline-flex';
   $('btnDisconnect').style.display = 'none';
   $('btnSyncPeers').style.display = 'none';
+  $('btnEnableMic').style.display = 'none';
   $('btnPttHold').classList.remove('transmitting');
   $('meterFill').style.width = '0%';
   $('dbText').textContent = 'Sessiz';
   setStatus('', 'Bağlantı kesildi');
-  if (!silent) {{
+  if (!silent) {
     playTone('leave');
     addLog('Ses kanalından ayrıldın.');
-  }}
+  }
   renderPeers();
-}}
+}
 
 // Bas-Konuş Kontrolü
-function pttPress() {{
-  if (!isConnected || talkMode !== 'ptt' || isMuted || isDeafened) return;
-  if (pttTailTimer) {{ clearTimeout(pttTailTimer); pttTailTimer = null; }}
-  if (!pttHeld) {{
+function pttPress() {
+  if (!isConnected || isListenOnly || talkMode !== 'ptt' || isMuted || isDeafened) return;
+  if (pttTailTimer) { clearTimeout(pttTailTimer); pttTailTimer = null; }
+  if (!pttHeld) {
     pttHeld = true;
     pttTailActive = true;
     playTone('ptt_on');
     $('btnPttHold').classList.add('transmitting');
     $('pttMainLabel').textContent = '🔴 KONUŞUYORSUN…';
-  }}
-}}
+  }
+}
 
-function pttRelease() {{
+function pttRelease() {
   if (!pttHeld) return;
   pttHeld = false;
   $('pttMainLabel').textContent = '🎙️ BASILI TUT VE KONUŞ';
-  if (pttDelay > 0) {{
-    pttTailTimer = setTimeout(() => {{
+  if (pttDelay > 0) {
+    pttTailTimer = setTimeout(() => {
       pttTailActive = false;
       $('btnPttHold').classList.remove('transmitting');
       playTone('ptt_off');
-    }}, pttDelay);
-  }} else {{
+    }, pttDelay);
+  } else {
     pttTailActive = false;
     $('btnPttHold').classList.remove('transmitting');
     playTone('ptt_off');
-  }}
-}}
+  }
+}
 
 // Klavye Dinleyicileri
-window.addEventListener('keydown', (e) => {{
-  if (recordingKey) {{
+window.addEventListener('keydown', (e) => {
+  if (recordingKey) {
     e.preventDefault();
     e.stopPropagation();
-    if (e.code !== 'Escape') {{
-      pttKey = {{ code: e.code, label: formatKeyLabel(e) }};
+    if (e.code !== 'Escape') {
+      pttKey = { code: e.code, label: formatKeyLabel(e) };
       localStorage.setItem('ekip_ptt_key', JSON.stringify(pttKey));
       addLog('Yeni Bas-Konuş tuşu atandı: ' + pttKey.label);
-    }}
+    }
     recordingKey = false;
     $('btnRecordKey').classList.remove('btn-recording');
     $('btnRecordKey').textContent = '⌨️ Tuş Ata';
     syncModeUI();
     return;
-  }}
-  if (talkMode === 'ptt' && e.code === pttKey.code && !e.repeat) {{
+  }
+  if (talkMode === 'ptt' && e.code === pttKey.code && !e.repeat) {
     const tag = (e.target && e.target.tagName) || '';
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
     if (e.code === 'Space') e.preventDefault();
     pttPress();
-  }}
-}});
+  }
+});
 
-window.addEventListener('keyup', (e) => {{
-  if (talkMode === 'ptt' && e.code === pttKey.code) {{
-    pttRelease();
-  }}
-}});
+window.addEventListener('keyup', (e) => {
+  if (talkMode === 'ptt' && e.code === pttKey.code) pttRelease();
+});
 window.addEventListener('blur', () => pttRelease());
 window.addEventListener('beforeunload', () => disconnectVoice(true));
 
 // Etkileşim Bağlantıları
-$('btnConnect').addEventListener('click', connectVoice);
+$('btnConnect').addEventListener('click', () => connectVoice(false));
+$('btnConnectListen').addEventListener('click', () => connectVoice(true));
 $('btnDisconnect').addEventListener('click', () => disconnectVoice(false));
-$('btnSyncPeers').addEventListener('click', () => {{
-  addLog('Odadaki üyeler taranıyor…');
+$('btnSyncPeers').addEventListener('click', () => {
+  addLog('Odadaki aktif üyeler taranıyor…');
   discoverPeers();
-}});
+});
+
+$('btnAlertListen').addEventListener('click', () => connectVoice(true));
+$('btnAlertRetry').addEventListener('click', () => connectVoice(false));
+
+$('btnEnableMic').addEventListener('click', async () => {
+  hideAlert();
+  try {
+    await attachMicrophone();
+    setStatus('connected', 'Bağlı · HD Ses');
+    addLog('Mikrofon başarıyla etkinleştirildi!');
+    syncModeUI();
+  } catch (err) {
+    const info = explainMicError(err);
+    showAlert(info.html, info.showPop);
+  }
+});
 
 const pttBtn = $('btnPttHold');
-pttBtn.addEventListener('pointerdown', (e) => {{ e.preventDefault(); pttPress(); }});
+pttBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); pttPress(); });
 pttBtn.addEventListener('pointerup', () => pttRelease());
 pttBtn.addEventListener('pointerleave', () => pttRelease());
 pttBtn.addEventListener('pointercancel', () => pttRelease());
 
-$('modePtt').addEventListener('click', () => {{ talkMode = 'ptt'; syncModeUI(); }});
-$('modeVad').addEventListener('click', () => {{ talkMode = 'vad'; pttRelease(); syncModeUI(); }});
+$('modePtt').addEventListener('click', () => { talkMode = 'ptt'; syncModeUI(); });
+$('modeVad').addEventListener('click', () => { talkMode = 'vad'; pttRelease(); syncModeUI(); });
 
-$('btnRecordKey').addEventListener('click', () => {{
+$('btnRecordKey').addEventListener('click', () => {
   recordingKey = true;
   $('btnRecordKey').classList.add('btn-recording');
   $('btnRecordKey').textContent = 'Tuşa bas (ESC iptal)…';
-}});
+});
 
-$('rangeDelay').addEventListener('input', (e) => {{
+$('rangeDelay').addEventListener('input', (e) => {
   pttDelay = parseInt(e.target.value, 10);
   $('delayVal').textContent = pttDelay + ' ms';
   localStorage.setItem('ekip_ptt_delay', pttDelay);
-}});
+});
 
-$('rangeVad').addEventListener('input', (e) => {{
+$('rangeVad').addEventListener('input', (e) => {
   vadThreshold = parseInt(e.target.value, 10);
   $('vadVal').textContent = vadThreshold + '%';
   $('meterThresh').style.left = vadThreshold + '%';
   localStorage.setItem('ekip_vad_thresh', vadThreshold);
-}});
+});
 
-$('rangeGain').addEventListener('input', (e) => {{
+$('rangeGain').addEventListener('input', (e) => {
   micGainPct = parseInt(e.target.value, 10);
   $('gainVal').textContent = micGainPct + '%';
   localStorage.setItem('ekip_mic_gain', micGainPct);
-  if (inputGainNode && audioCtx) {{
+  if (inputGainNode && audioCtx) {
     inputGainNode.gain.setTargetAtTime(micGainPct / 100, audioCtx.currentTime, 0.02);
-  }}
-}});
+  }
+});
 
-$('btnMute').addEventListener('click', () => {{
+$('btnMute').addEventListener('click', () => {
   isMuted = !isMuted;
   if (isMuted) pttRelease();
   $('btnMute').classList.toggle('btn-active', isMuted);
   $('btnMute').textContent = isMuted ? '🔇 Mikrofon Kapalı' : '🎤 Mikrofon Açık';
   playTone('mute');
-  broadcastState();
+  broadcastState('state');
   renderPeers();
-}});
+});
 
-$('btnDeafen').addEventListener('click', () => {{
+$('btnDeafen').addEventListener('click', () => {
   isDeafened = !isDeafened;
-  if (isDeafened) {{
+  if (isDeafened) {
     isMuted = true;
     pttRelease();
     $('btnMute').classList.add('btn-active');
     $('btnMute').textContent = '🔇 Mikrofon Kapalı';
-  }}
+  }
   $('btnDeafen').classList.toggle('btn-active', isDeafened);
   $('btnDeafen').textContent = isDeafened ? '🔕 Sağırlaştırıldı' : '🎧 Kulaklık Açık';
   playTone('mute');
   applyAllRemoteGains();
-  broadcastState();
+  broadcastState('state');
   renderPeers();
-}});
+});
 
-$('btnLoopback').addEventListener('click', () => {{
+$('btnLoopback').addEventListener('click', () => {
   isLoopback = !isLoopback;
   $('btnLoopback').classList.toggle('btn-accent', isLoopback);
   $('btnLoopback').textContent = isLoopback ? '🔊 Test Aktif (Kapat)' : '🔊 Sesimi Test Et';
-  if (loopbackGain && audioCtx) {{
+  if (loopbackGain && audioCtx) {
     loopbackGain.gain.setTargetAtTime(isLoopback ? 0.85 : 0, audioCtx.currentTime, 0.02);
-  }}
-}});
+  }
+});
 
-$('micSelect').addEventListener('change', async () => {{
-  if (isConnected) {{
+$('micSelect').addEventListener('change', async () => {
+  if (isConnected && !isListenOnly) {
     addLog('Mikrofon değiştiriliyor…');
-    disconnectVoice(true);
-    setTimeout(connectVoice, 250);
-  }}
-}});
+    try {
+      await attachMicrophone();
+      addLog('Yeni mikrofon aktif.');
+    } catch (err) {
+      addLog('Mikrofon değiştirilemedi: ' + err.name);
+    }
+  }
+});
 
-// Ayrı Pencerede Aç (Pop-out)
-function openPopout() {{
+function openPopout() {
   if (isConnected) disconnectVoice(true);
-  const clone = document.documentElement.cloneNode(true);
-  const popGrid = clone.querySelector('#peersGrid');
-  if (popGrid) popGrid.innerHTML = '';
-  const popAlert = clone.querySelector('#alertBanner');
-  if (popAlert) popAlert.classList.remove('show');
-  const htmlStr = '<!DOCTYPE html>\\n' + clone.outerHTML;
-  const blob = new Blob([htmlStr], {{ type: 'text/html;charset=utf-8' }});
+  const blob = new Blob([CLEAN_HTML], { type: 'text/html;charset=utf-8' });
   const url = URL.createObjectURL(blob);
-  const w = window.open(url, 'ekip_voice_' + CFG.roomHash, 'width=1020,height=740,resizable=yes,scrollbars=yes');
-  if (!w) {{
-    showAlert('Tarayıcın açılır pencereyi (pop-up) engelledi. Adres çubuğundan pop-up izni verip tekrar dene.');
-  }} else {{
+  const w = window.open(url, 'ekip_voice_' + CFG.roomHash, 'width=1040,height=760,resizable=yes,scrollbars=yes');
+  if (!w) {
+    showAlert('<strong>Açılır pencere (pop-up) engellendi.</strong> Tarayıcının adres çubuğundan pop-up izni verip tekrar dene.', false);
+  } else {
     addLog('Ses kanalı ayrı pencerede açıldı.');
-  }}
-}}
+  }
+}
 $('btnPopout').addEventListener('click', openPopout);
 $('btnAlertPopout').addEventListener('click', openPopout);
 
 // İlk Başlatma
-$('vcTitle').textContent = `${{CFG.channelName}} · ${{CFG.groupName}}`;
-if (window.opener) {{
+$('vcTitle').textContent = `${CFG.channelName} · ${CFG.groupName}`;
+if (window.opener) {
   $('btnPopout').style.display = 'none';
-}}
+}
 syncModeUI();
 refreshMicList();
 renderPeers();
 </script>
 </body>
 </html>"""
+
+
+def build_voice_studio_html(cfg: dict) -> str:
+    title = html.escape(f"{cfg['channelName']} — {cfg['groupName']}")
+    cfg_json = json.dumps(cfg, ensure_ascii=False).replace("</", "<\\/")
+    return (
+        VOICE_STUDIO_TEMPLATE
+        .replace("__TITLE__", title)
+        .replace("__CFG_JSON__", cfg_json)
+    )
 
 
 # =====================================================================
@@ -2106,7 +2248,6 @@ if not me:
 touch_seen(me["id"])
 cleanup_stale_voice()
 
-# Bekleyen davet linki varsa kullanıcıyı otomatik gruba ekle
 if pinv := st.session_state.pop("pending_invite", None):
     st.query_params.pop("davet", None)
     g_inv = q("SELECT * FROM groups WHERE code=?", (pinv,), one=True)
@@ -2174,7 +2315,6 @@ with st.sidebar:
         G_sb = next(g for g in groups if g["id"] == gid)
         is_owner_sb = G_sb["owner"] == me["id"]
 
-        # METİN KANALLARI
         render_html("<div class='sb-cat'>METİN KANALLARI</div>")
         open_tasks = q("SELECT COUNT(*) c FROM tasks WHERE gid=? AND status!='done'", (gid,), one=True)["c"]
         nav_items = [
@@ -2190,7 +2330,6 @@ with st.sidebar:
                 st.session_state["page"] = key
                 rr()
 
-        # SES KANALLARI
         vcs = ensure_voice_channels(gid)
         vp_rows = q(
             "SELECT vp.vc_id, u.id, u.name FROM voice_presence vp JOIN users u ON u.id=vp.uid WHERE vp.gid=? ORDER BY vp.joined_at",
@@ -2232,7 +2371,6 @@ with st.sidebar:
                         )
                         rr()
 
-        # YÖNETİM
         render_html("<div class='sb-cat'>YÖNETİM</div>")
         if st.button(
             "⚙️  üyeler-ve-davet",
@@ -2245,7 +2383,6 @@ with st.sidebar:
 
     st.divider()
 
-    # Alt Kullanıcı Paneli
     my_col = ucolor(me["id"])
     my_init = html.escape(me["name"][0].upper())
     my_status = html.escape(me["status_text"] or "Çevrimiçi")
@@ -2295,7 +2432,7 @@ cnt_mem = q("SELECT COUNT(*) c FROM members WHERE gid=?", (gid,), one=True)["c"]
 page = st.session_state["page"]
 
 # =====================================================================
-# 1. SOHBET (WhatsApp Web + Discord + Sesli Mesaj + Emoji Tepkileri)
+# 1. SOHBET
 # =====================================================================
 if page == "chat":
     h_left, h_tools = st.columns([3.2, 2.3], vertical_alignment="center")
@@ -2433,7 +2570,6 @@ if page == "chat":
                         safe_name = html.escape(name)
                         hm = fmt_hm(m["ts"])
 
-                        # Alıntı
                         quote_html = ""
                         if m["reply_to"]:
                             ref = m_map.get(m["reply_to"]) or q("SELECT * FROM messages WHERE id=?", (m["reply_to"],), one=True)
@@ -2444,7 +2580,6 @@ if page == "chat":
                             else:
                                 quote_html = '<div class="msg-quote"><em>Silinmiş mesaj</em></div>'
 
-                        # Medya (Görsel / Sesli Mesaj / Dosya)
                         att_html = ""
                         if m["file_id"] and m["file_id"] in f_map:
                             fobj = f_map[m["file_id"]]
@@ -2553,7 +2688,7 @@ if page == "chat":
         rr()
 
 # =====================================================================
-# 2. SES KANALI (GERÇEK ZAMANLI WEBRTC + TUŞ ATAMALI BAS-KONUŞ)
+# 2. SES KANALI (WEBRTC + TUŞ ATAMALI BAS-KONUŞ + DİNLEYİCİ MODU)
 # =====================================================================
 elif page == "voice":
     vcs = ensure_voice_channels(gid)
@@ -2591,7 +2726,6 @@ elif page == "voice":
             st.session_state["page"] = "chat"
             rr()
 
-    # Tüm grup üyelerinin deterministik Peer ID'leri (sonradan girenler de anında birbirini bulur)
     all_mems = q("SELECT u.id, u.name FROM members m JOIN users u ON u.id=m.uid WHERE m.gid=?", (gid,))
     all_member_peers = [
         {"uid": r["id"], "name": r["name"], "color": ucolor(r["id"]), "peerId": make_peer_id(rhash, r["id"])}
@@ -2609,9 +2743,8 @@ elif page == "voice":
         "allMemberPeers": all_member_peers,
     }
 
-    components.html(build_voice_studio_html(voice_cfg), height=715, scrolling=True)
+    components.html(build_voice_studio_html(voice_cfg), height=730, scrolling=True)
 
-    # Kurucu için ses kanalı yönetimi (varsayılan ilk kanal hariç silebilir)
     if is_owner and len(vcs) > 1:
         with st.expander("⚙️ Bu Ses Kanalını Yönet"):
             st.caption(f"Kanal: **{vc['name']}**")
