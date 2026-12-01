@@ -1,10 +1,27 @@
-"""Ekip Çalışma Alanı v5 - Discord/WhatsApp Web Arayüzü, TR Saati (UTC+3), Canlı Üyeler, Alıntı, Sohbet İçi Dosya."""
-import base64, hashlib, hmac, html, os, re, secrets, shutil, sqlite3, time, uuid
+"""Ekip Çalışma Alanı v6 - Discord/WhatsApp Web Arayüzü, Gerçek Zamanlı WebRTC Ses Kanalları (PTT),
+TR Saati (UTC+3), Emoji Tepkileri, Sesli Mesaj, Görev Panosu, Anketler, Notlar ve Dosyalar."""
+import base64
+import hashlib
+import hmac
+import html
+import json
+import os
+import re
+import secrets
+import shutil
+import sqlite3
+import time
+import uuid
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urlparse
-import streamlit as st
 
+import streamlit as st
+import streamlit.components.v1 as components
+
+# =====================================================================
+# SABİTLER & YAPILANDIRMA
+# =====================================================================
 DATA = Path(os.environ.get("DATA_DIR", "data"))
 UP = DATA / "uploads"
 BK = DATA / "backups"
@@ -13,22 +30,32 @@ for d in (DATA, UP, BK):
 DB = DATA / "ekip2.db"
 TR_TZ = timezone(timedelta(hours=3))
 
-st.set_page_config(page_title="Ekip Alanı", page_icon="⚡", layout="wide", initial_sidebar_state="expanded")
+st.set_page_config(
+    page_title="Ekip Alanı",
+    page_icon="⚡",
+    layout="wide",
+    initial_sidebar_state="expanded",
+)
+
 
 def render_html(markup: str):
+    """Satır başı boşluklarını temizleyerek Markdown'ın HTML'i kod bloğu sanmasını önler."""
     clean = "\n".join(line.strip() for line in markup.splitlines() if line.strip())
     st.markdown(clean, unsafe_allow_html=True)
 
-# ---------- Hareketli Arka Plan + Discord / WhatsApp Web CSS ----------
+
+# =====================================================================
+# PROFESYONEL CSS (Üst Bar Çakışması Yok + Hareketli Koyu Aurora)
+# =====================================================================
 render_html("""
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
 :root {
-  --bg-sidebar: rgba(17, 19, 26, 0.94);
-  --bg-surface: rgba(24, 27, 36, 0.84);
-  --bg-card: rgba(30, 34, 46, 0.88);
-  --bg-hover: rgba(48, 54, 72, 0.72);
+  --bg-sidebar: rgba(15, 17, 24, 0.96);
+  --bg-surface: rgba(22, 25, 35, 0.86);
+  --bg-card: rgba(28, 32, 45, 0.90);
+  --bg-hover: rgba(45, 52, 72, 0.78);
   --border: rgba(255, 255, 255, 0.08);
   --border-strong: rgba(255, 255, 255, 0.14);
   --text-main: #f1f5f9;
@@ -36,8 +63,10 @@ render_html("""
   --accent: #5865f2;
   --accent-hover: #4752c4;
   --wp-mine: #0b4f4a;
-  --wp-mine-border: #116e66;
+  --wp-mine-border: #127068;
   --wp-other: #1e2330;
+  --green: #22c55e;
+  --red: #ef4444;
 }
 
 @keyframes auroraFlow {
@@ -52,41 +81,61 @@ html, body, [class*="css"] {
 }
 
 .stApp, [data-testid="stAppViewContainer"] {
-  background: linear-gradient(125deg, #090c12 0%, #10172a 24%, #0b1c24 50%, #17122b 76%, #090c12 100%) !important;
+  background: linear-gradient(125deg, #080b11 0%, #0f1629 25%, #0a1b23 52%, #16112a 78%, #080b11 100%) !important;
   background-size: 320% 320% !important;
-  animation: auroraFlow 22s ease-in-out infinite !important;
+  animation: auroraFlow 24s ease-in-out infinite !important;
   color: var(--text-main) !important;
 }
 
+/* --- STREAMLIT ÜST BAR ÇAKIŞMA ÇÖZÜMÜ --- */
+[data-testid="stDecoration"] {
+  display: none !important;
+}
+footer, #MainMenu, [data-testid="stDeployButton"], .stDeployButton {
+  display: none !important;
+  visibility: hidden !important;
+}
 [data-testid="stHeader"] {
-  background: rgba(9, 12, 18, 0.55) !important;
-  backdrop-filter: blur(12px);
+  background: rgba(9, 12, 18, 0.72) !important;
+  backdrop-filter: blur(12px) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
+  height: 3.1rem !important;
+  z-index: 999 !important;
 }
-
+[data-testid="stToolbar"] {
+  top: 0.35rem !important;
+  right: 0.75rem !important;
+}
 .block-container {
-  padding-top: 1.1rem !important;
-  padding-bottom: 1.5rem !important;
-  max-width: 1360px;
+  padding-top: 4.15rem !important;
+  padding-bottom: 2rem !important;
+  padding-left: 1.4rem !important;
+  padding-right: 1.4rem !important;
+  max-width: 1420px !important;
 }
 
-/* Discord Tarzı Sol Menü */
+/* --- DISCORD TARZI SOL MENÜ --- */
 [data-testid="stSidebar"] {
   background: var(--bg-sidebar) !important;
-  backdrop-filter: blur(16px);
+  backdrop-filter: blur(18px);
   border-right: 1px solid var(--border) !important;
+}
+[data-testid="stSidebar"] > div:first-child {
+  padding-top: 0.4rem !important;
 }
 [data-testid="stSidebar"] * {
   color: var(--text-main);
 }
 [data-testid="stSidebar"] .stButton > button {
   justify-content: flex-start !important;
-  padding: 0.48rem 0.85rem !important;
+  padding: 0.44rem 0.78rem !important;
   background: transparent !important;
   border: 1px solid transparent !important;
   color: #cbd5e1 !important;
-  font-size: 0.9rem !important;
+  font-size: 0.88rem !important;
   font-weight: 500 !important;
   border-radius: 8px !important;
+  min-height: 2.15rem !important;
 }
 [data-testid="stSidebar"] .stButton > button:hover {
   background: rgba(255, 255, 255, 0.06) !important;
@@ -99,10 +148,10 @@ html, body, [class*="css"] {
   font-weight: 600 !important;
 }
 
-/* Input & Select */
+/* --- INPUT & SELECT --- */
 input, textarea, [data-baseweb="input"] input, [data-baseweb="textarea"] textarea,
 [data-baseweb="select"] > div {
-  background-color: rgba(15, 18, 26, 0.9) !important;
+  background-color: rgba(14, 17, 25, 0.92) !important;
   color: var(--text-main) !important;
   border-color: var(--border-strong) !important;
   border-radius: 10px !important;
@@ -112,10 +161,10 @@ input::placeholder, textarea::placeholder {
 }
 label, .stTextInput label, .stSelectbox label, .stTextArea label, .stDateInput label {
   color: var(--text-muted) !important;
-  font-size: 0.82rem !important;
+  font-size: 0.81rem !important;
 }
 
-/* Genel Butonlar */
+/* --- BUTONLAR --- */
 .stButton > button, .stDownloadButton > button, .stFormSubmitButton > button, [data-testid="stPopover"] > button {
   border-radius: 9px !important;
   font-weight: 500 !important;
@@ -126,7 +175,7 @@ label, .stTextInput label, .stSelectbox label, .stTextArea label, .stDateInput l
 }
 .stButton > button:hover, .stDownloadButton > button:hover, .stFormSubmitButton > button:hover, [data-testid="stPopover"] > button:hover {
   background-color: var(--bg-hover) !important;
-  border-color: rgba(255, 255, 255, 0.22) !important;
+  border-color: rgba(255, 255, 255, 0.24) !important;
 }
 .stButton > button[kind="primary"], .stFormSubmitButton > button[kind="primary"] {
   background-color: var(--accent) !important;
@@ -137,7 +186,7 @@ label, .stTextInput label, .stSelectbox label, .stTextArea label, .stDateInput l
   background-color: var(--accent-hover) !important;
 }
 
-/* Kartlar & Konteynerler */
+/* --- KARTLAR & KONTEYNERLER --- */
 [data-testid="stVerticalBlockBorderWrapper"] {
   background: var(--bg-surface) !important;
   backdrop-filter: blur(12px);
@@ -150,70 +199,81 @@ label, .stTextInput label, .stSelectbox label, .stTextArea label, .stDateInput l
   border-radius: 10px !important;
 }
 
-/* Alt Chat Girişi */
+/* --- ALT CHAT INPUT --- */
 [data-testid="stBottom"], [data-testid="stBottom"] > div {
   background: transparent !important;
 }
 [data-testid="stChatInput"] {
-  background: rgba(22, 26, 36, 0.95) !important;
-  backdrop-filter: blur(14px);
+  background: rgba(20, 24, 34, 0.96) !important;
+  backdrop-filter: blur(16px);
   border: 1px solid var(--border-strong) !important;
   border-radius: 14px !important;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.4);
 }
 [data-testid="stChatInput"] textarea {
   color: var(--text-main) !important;
 }
 
-/* Üst Kanal Başlığı (Discord / WP Web Tarzı) */
+/* --- ÜST KANAL BAŞLIĞI --- */
 .channel-bar {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 12px 18px;
+  padding: 11px 16px;
   background: var(--bg-surface);
   backdrop-filter: blur(14px);
   border: 1px solid var(--border);
-  border-radius: 13px;
+  border-radius: 12px;
   margin-bottom: 10px;
 }
 .channel-title {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 9px;
+  min-width: 0;
 }
 .channel-hash {
   color: #64748b;
-  font-size: 1.35rem;
+  font-size: 1.25rem;
   font-weight: 700;
 }
 .channel-bar h2 {
   margin: 0;
-  font-size: 1.12rem;
+  font-size: 1.06rem;
   font-weight: 700;
   color: var(--text-main);
+  white-space: nowrap;
 }
 .channel-sub {
-  font-size: 0.8rem;
+  font-size: 0.79rem;
   color: var(--text-muted);
-  margin-left: 8px;
+  margin-left: 6px;
   padding-left: 10px;
   border-left: 1px solid var(--border-strong);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .pill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   background: rgba(88, 101, 242, 0.16);
   color: #c7d2fe;
   border: 1px solid rgba(88, 101, 242, 0.35);
-  padding: 4px 11px;
+  padding: 3px 10px;
   border-radius: 999px;
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   font-weight: 600;
+  white-space: nowrap;
+}
+.pill-live {
+  background: rgba(34, 197, 94, 0.16);
+  color: #86efac;
+  border-color: rgba(34, 197, 94, 0.36);
 }
 
-/* Duyuru & Yanıtlama Çubukları */
+/* --- DUYURU & YANITLAMA --- */
 .notice-bar {
   background: rgba(245, 158, 11, 0.11);
   border: 1px solid rgba(245, 158, 11, 0.28);
@@ -228,21 +288,53 @@ label, .stTextInput label, .stSelectbox label, .stTextArea label, .stDateInput l
   border-left: 3px solid var(--accent);
   padding: 8px 12px;
   border-radius: 8px;
-  font-size: 0.83rem;
+  font-size: 0.82rem;
   color: #e2e8f0;
 }
 
-/* Sidebar Alt Kullanıcı Kartı */
+/* --- SIDEBAR KANAL BAŞLIKLARI & SES ÜYELERİ --- */
+.sb-cat {
+  font-size: 0.69rem;
+  color: #64748b;
+  font-weight: 700;
+  margin: 13px 0 5px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.vc-occ-list {
+  margin: -4px 0 6px 14px;
+  padding-left: 10px;
+  border-left: 2px solid rgba(34, 197, 94, 0.32);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.vc-occ-item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 0.77rem;
+  color: #cbd5e1;
+}
+.vc-occ-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 6px #22c55e;
+  flex-shrink: 0;
+}
+
+/* --- ALT KULLANICI KARTI --- */
 .user-panel {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 11px;
-  background: rgba(11, 13, 19, 0.85);
+  padding: 9px 10px;
+  background: rgba(10, 12, 18, 0.88);
   border: 1px solid var(--border);
   border-radius: 11px;
-  margin-top: 6px;
-  margin-bottom: 8px;
+  margin: 6px 0 8px;
 }
 .avatar-wrap {
   position: relative;
@@ -258,7 +350,7 @@ label, .stTextInput label, .stSelectbox label, .stTextArea label, .stDateInput l
   align-items: center;
   justify-content: center;
   font-weight: 700;
-  font-size: 0.86rem;
+  font-size: 0.85rem;
   color: #090c12;
 }
 .dot-on, .dot-off {
@@ -268,18 +360,18 @@ label, .stTextInput label, .stSelectbox label, .stTextArea label, .stDateInput l
   width: 11px;
   height: 11px;
   border-radius: 50%;
-  border: 2px solid #11131a;
+  border: 2px solid #0f1118;
 }
 .dot-on  { background: #22c55e; }
 .dot-off { background: #64748b; }
 
-/* Sohbet Alanı & WhatsApp Web + Discord Baloncukları */
+/* --- WHATSAPP WEB + DISCORD SOHBET ALANI --- */
 .chat-canvas {
   display: flex;
   flex-direction: column;
   gap: 8px;
   padding: 10px 6px;
-  background-image: radial-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+  background-image: radial-gradient(rgba(255, 255, 255, 0.042) 1px, transparent 1px);
   background-size: 22px 22px;
   border-radius: 10px;
   min-height: 440px;
@@ -290,7 +382,7 @@ label, .stTextInput label, .stSelectbox label, .stTextArea label, .stDateInput l
   margin: 8px 0;
 }
 .date-sep span {
-  background: rgba(15, 19, 28, 0.9);
+  background: rgba(14, 18, 28, 0.92);
   border: 1px solid var(--border);
   color: #94a3b8;
   font-size: 0.72rem;
@@ -321,12 +413,12 @@ label, .stTextInput label, .stSelectbox label, .stTextArea label, .stDateInput l
 }
 .msg-bubble {
   max-width: 74%;
-  min-width: 135px;
+  min-width: 140px;
   padding: 8px 12px 6px 12px;
   border-radius: 14px;
   word-wrap: break-word;
   overflow-wrap: break-word;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.22);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.24);
 }
 .msg-bubble.mine {
   background: var(--wp-mine);
@@ -345,7 +437,7 @@ label, .stTextInput label, .stSelectbox label, .stTextArea label, .stDateInput l
   line-height: 1.2;
 }
 .msg-quote {
-  background: rgba(0, 0, 0, 0.24);
+  background: rgba(0, 0, 0, 0.26);
   border-left: 3px solid #818cf8;
   border-radius: 6px;
   padding: 4px 8px;
@@ -363,19 +455,25 @@ label, .stTextInput label, .stSelectbox label, .stTextArea label, .stDateInput l
   text-decoration: underline;
 }
 .mention {
-  background: rgba(88, 101, 242, 0.28);
+  background: rgba(88, 101, 242, 0.30);
   color: #c7d2fe;
   padding: 1px 5px;
   border-radius: 5px;
   font-weight: 600;
 }
 .chat-img {
-  max-width: 280px;
-  max-height: 240px;
+  max-width: 285px;
+  max-height: 245px;
   border-radius: 9px;
   margin-top: 6px;
   display: block;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+.chat-audio {
+  margin-top: 6px;
+  width: 245px;
+  height: 36px;
+  border-radius: 8px;
 }
 .chat-file-chip {
   display: inline-flex;
@@ -389,6 +487,20 @@ label, .stTextInput label, .stSelectbox label, .stTextArea label, .stDateInput l
   font-size: 0.8rem;
   color: #e2e8f0;
 }
+.msg-reacts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 5px;
+}
+.react-chip {
+  background: rgba(15, 23, 42, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  padding: 1px 7px;
+  font-size: 0.74rem;
+  color: #e2e8f0;
+}
 .msg-foot {
   display: flex;
   justify-content: flex-end;
@@ -398,9 +510,14 @@ label, .stTextInput label, .stSelectbox label, .stTextArea label, .stDateInput l
   color: rgba(241, 245, 249, 0.6);
   margin-top: 4px;
 }
-.ticks { color: #38bdf8; font-weight: 700; letter-spacing: -2px; margin-right: 2px; }
+.ticks {
+  color: #38bdf8;
+  font-weight: 700;
+  letter-spacing: -2px;
+  margin-right: 2px;
+}
 
-/* Sağ Üye Paneli (Discord Tarzı) */
+/* --- SAĞ ÜYE PANELİ --- */
 .m-sec {
   font-size: 0.7rem;
   font-weight: 700;
@@ -413,15 +530,15 @@ label, .stTextInput label, .stSelectbox label, .stTextArea label, .stDateInput l
   display: flex;
   align-items: center;
   gap: 9px;
-  padding: 6px 8px;
+  padding: 6px 7px;
   border-radius: 8px;
   transition: background 0.15s;
 }
 .m-row:hover { background: rgba(255, 255, 255, 0.05); }
-.m-name { font-size: 0.85rem; font-weight: 600; color: #e2e8f0; line-height: 1.2; }
-.m-sub  { font-size: 0.72rem; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 145px; }
+.m-name { font-size: 0.84rem; font-weight: 600; color: #e2e8f0; line-height: 1.2; }
+.m-sub  { font-size: 0.72rem; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 140px; }
 
-/* Görev Etiketleri & KPI */
+/* --- GÖREV ETİKETLERİ & KPI --- */
 .tag-high { background: rgba(239,68,68,.18); color: #fca5a5; padding: 2px 8px; border-radius: 6px; font-size: 0.73rem; font-weight: 600; }
 .tag-mid  { background: rgba(245,158,11,.18); color: #fcd34d; padding: 2px 8px; border-radius: 6px; font-size: 0.73rem; font-weight: 600; }
 .tag-low  { background: rgba(16,185,129,.18); color: #6ee7b7; padding: 2px 8px; border-radius: 6px; font-size: 0.73rem; font-weight: 600; }
@@ -431,6 +548,7 @@ label, .stTextInput label, .stSelectbox label, .stTextArea label, .stDateInput l
 .kpi-num   { font-size: 1.35rem; font-weight: 700; color: var(--text-main); margin-top: 2px; }
 
 @media (max-width: 768px) {
+  .block-container { padding-top: 3.9rem !important; padding-left: 0.8rem !important; padding-right: 0.8rem !important; }
   .kpi-grid { grid-template-columns: repeat(2, 1fr); }
   .msg-bubble { max-width: 88%; }
   .channel-sub { display: none; }
@@ -438,13 +556,16 @@ label, .stTextInput label, .stSelectbox label, .stTextArea label, .stDateInput l
 </style>
 """)
 
-# ---------- Veritabanı ----------
+# =====================================================================
+# VERİTABANI KATMANI
+# =====================================================================
 def conn():
     c = sqlite3.connect(DB, timeout=15)
     c.row_factory = sqlite3.Row
     c.execute("PRAGMA journal_mode=WAL")
     c.execute("PRAGMA foreign_keys=ON")
     return c
+
 
 def q(sql, a=(), one=False, w=False):
     c = conn()
@@ -458,11 +579,13 @@ def q(sql, a=(), one=False, w=False):
     finally:
         c.close()
 
+
 def today_tr():
     return datetime.now(TR_TZ).date()
 
+
 @st.cache_resource
-def init_db_v5():
+def init_db_v6():
     c = conn()
     c.executescript("""
     CREATE TABLE IF NOT EXISTS users(
@@ -479,6 +602,9 @@ def init_db_v5():
         id INTEGER PRIMARY KEY, gid INTEGER, uid INTEGER, text TEXT, ts REAL,
         reply_to INTEGER DEFAULT NULL, file_id INTEGER DEFAULT NULL
     );
+    CREATE TABLE IF NOT EXISTS message_reactions(
+        mid INTEGER, uid INTEGER, emoji TEXT, PRIMARY KEY(mid, uid, emoji)
+    );
     CREATE TABLE IF NOT EXISTS tasks(
         id INTEGER PRIMARY KEY, gid INTEGER, title TEXT, due TEXT,
         status TEXT DEFAULT 'todo', assignee INTEGER, uid INTEGER, ts REAL, priority TEXT DEFAULT 'mid'
@@ -488,6 +614,13 @@ def init_db_v5():
     CREATE TABLE IF NOT EXISTS polls(id INTEGER PRIMARY KEY, gid INTEGER, question TEXT, uid INTEGER, ts REAL);
     CREATE TABLE IF NOT EXISTS poll_options(id INTEGER PRIMARY KEY, pid INTEGER, text TEXT);
     CREATE TABLE IF NOT EXISTS poll_votes(pid INTEGER, uid INTEGER, oid INTEGER, PRIMARY KEY(pid, uid));
+    CREATE TABLE IF NOT EXISTS voice_channels(
+        id INTEGER PRIMARY KEY, gid INTEGER, name TEXT, user_limit INTEGER DEFAULT 0, created REAL
+    );
+    CREATE TABLE IF NOT EXISTS voice_presence(
+        gid INTEGER, uid INTEGER, vc_id INTEGER, peer_id TEXT, joined_at REAL, last_ping REAL,
+        PRIMARY KEY(gid, uid)
+    );
     """)
     migrations = (
         "ALTER TABLE tasks ADD COLUMN priority TEXT DEFAULT 'mid'",
@@ -512,19 +645,35 @@ def init_db_v5():
             old.unlink(missing_ok=True)
     return True
 
-init_db_v5()
 
-# ---------- Yardımcı Fonksiyonlar (TR Saat Dilimi + Biçimlendirme) ----------
+init_db_v6()
+
+# =====================================================================
+# YARDIMCI FONKSİYONLAR
+# =====================================================================
 PALETTE = ["#38bdf8", "#a78bfa", "#34d399", "#fbbf24", "#f472b6", "#fb923c", "#2dd4bf", "#818cf8"]
 URL_RE = re.compile(r"(https?://[^\s<>\"']+)")
 MENTION_RE = re.compile(r"(?<!\w)(@[A-Za-z0-9_çğıöşüÇĞİÖŞÜ]{2,24})")
 IMG_EXTS = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".webp": "image/webp", ".gif": "image/gif"}
+AUDIO_EXTS = {".wav": "audio/wav", ".mp3": "audio/mpeg", ".ogg": "audio/ogg", ".webm": "audio/webm", ".m4a": "audio/mp4"}
+REACTION_EMOJIS = ["👍", "❤️", "😂", "🔥", "👀", "✅"]
 
-def ucolor(uid): return PALETTE[int(uid) % len(PALETTE)]
-def hp(pw, salt): return hashlib.pbkdf2_hmac("sha256", pw.encode(), bytes.fromhex(salt), 200_000).hex()
 
-def fmt_dt(ts): return datetime.fromtimestamp(ts, TR_TZ).strftime("%d.%m %H:%M")
-def fmt_hm(ts): return datetime.fromtimestamp(ts, TR_TZ).strftime("%H:%M")
+def ucolor(uid):
+    return PALETTE[int(uid) % len(PALETTE)]
+
+
+def hp(pw, salt):
+    return hashlib.pbkdf2_hmac("sha256", pw.encode(), bytes.fromhex(salt), 200_000).hex()
+
+
+def fmt_dt(ts):
+    return datetime.fromtimestamp(ts, TR_TZ).strftime("%d.%m %H:%M")
+
+
+def fmt_hm(ts):
+    return datetime.fromtimestamp(ts, TR_TZ).strftime("%H:%M")
+
 
 def day_label(ts):
     d = datetime.fromtimestamp(ts, TR_TZ).date()
@@ -535,8 +684,8 @@ def day_label(ts):
         return "Dün"
     return d.strftime("%d.%m.%Y")
 
+
 def format_chat_text(raw: str) -> str:
-    """Linkleri tıklanabilir yapar, @etiketleri vurgular, XSS'e karşı güvenli."""
     parts = URL_RE.split(raw)
     out = []
     for i, part in enumerate(parts):
@@ -549,11 +698,13 @@ def format_chat_text(raw: str) -> str:
             out.append(escaped.replace("\n", "<br>"))
     return "".join(out)
 
+
 def qp_int(key, default=0):
     try:
         return int(st.query_params.get(key, default) or default)
     except (ValueError, TypeError):
         return default
+
 
 def register(n, p):
     n = n.strip()
@@ -565,6 +716,7 @@ def register(n, p):
     q("INSERT INTO users(name,pw,salt,created,last_seen) VALUES(?,?,?,?,?)", (n, hp(p, s), s, time.time(), time.time()), w=True)
     return None
 
+
 def login(n, p):
     u = q("SELECT * FROM users WHERE name=?", (n.strip(),), one=True)
     if not u or not hmac.compare_digest(u["pw"], hp(p, u["salt"])):
@@ -574,6 +726,7 @@ def login(n, p):
     q("UPDATE users SET last_seen=? WHERE id=?", (time.time(), u["id"]), w=True)
     return u["id"], t
 
+
 def me_():
     if "uid" not in st.session_state and (t := st.query_params.get("t")):
         s = q("SELECT * FROM sessions WHERE token=? AND expires>?", (t, time.time()), one=True)
@@ -581,12 +734,15 @@ def me_():
             st.session_state.update(uid=s["uid"], tok=t)
     return q("SELECT * FROM users WHERE id=?", (st.session_state["uid"],), one=True) if "uid" in st.session_state else None
 
+
 def touch_seen(uid):
     q("UPDATE users SET last_seen=? WHERE id=?", (time.time(), uid), w=True)
+
 
 def uname(uid):
     r = q("SELECT name FROM users WHERE id=?", (uid,), one=True)
     return r["name"] if r else "Bilinmeyen"
+
 
 def invite_link(code):
     try:
@@ -607,6 +763,7 @@ def invite_link(code):
         pass
     return f"?davet={code}"
 
+
 def save_uploaded_file(gid, uid, uf):
     sn = f"{uuid.uuid4().hex}_{Path(uf.name).name}"
     with open(UP / sn, "wb") as o:
@@ -617,29 +774,1300 @@ def save_uploaded_file(gid, uid, uf):
         w=True,
     )
 
-def img_data_uri(path: Path, ext: str):
-    if ext not in IMG_EXTS or not path.exists() or path.stat().st_size > 2_000_000:
+
+def save_raw_bytes_file(gid, uid, filename, raw_bytes):
+    sn = f"{uuid.uuid4().hex}_{Path(filename).name}"
+    (UP / sn).write_bytes(raw_bytes)
+    return q(
+        "INSERT INTO files(gid,name,path,size,uid,ts) VALUES(?,?,?,?,?,?)",
+        (gid, filename, sn, len(raw_bytes), uid, time.time()),
+        w=True,
+    )
+
+
+def media_data_uri(path: Path, ext_map: dict, max_bytes: int):
+    ext = path.suffix.lower()
+    if ext not in ext_map or not path.exists() or path.stat().st_size > max_bytes:
         return None
     b64 = base64.b64encode(path.read_bytes()).decode("ascii")
-    return f"data:{IMG_EXTS[ext]};base64,{b64}"
+    return f"data:{ext_map[ext]};base64,{b64}"
+
+
+def ensure_voice_channels(gid):
+    vcs = q("SELECT * FROM voice_channels WHERE gid=? ORDER BY id", (gid,))
+    if not vcs:
+        now = time.time()
+        for name, lim in (("Genel Sohbet", 0), ("Oyun Odası", 10), ("Çalışma / Odak", 12)):
+            q("INSERT INTO voice_channels(gid,name,user_limit,created) VALUES(?,?,?,?)", (gid, name, lim, now), w=True)
+        vcs = q("SELECT * FROM voice_channels WHERE gid=? ORDER BY id", (gid,))
+    return vcs
+
+
+def make_room_hash(group_code: str, vc_id: int) -> str:
+    return hashlib.sha256(f"ekip-voice-v6:{group_code}:{vc_id}".encode()).hexdigest()[:12]
+
+
+def make_peer_id(room_hash: str, uid: int) -> str:
+    return f"ekipv6-{room_hash}-u{uid}"
+
+
+def cleanup_stale_voice():
+    # 15 dakikadan uzun süredir güncelleme yapmamış hayalet kayıtları temizle
+    q("DELETE FROM voice_presence WHERE last_ping < ?", (time.time() - 900,), w=True)
+
 
 def rr():
     st.rerun()
 
-# Davet kodunu giriş/kayıt boyunca sakla
+
+# =====================================================================
+# WEBRTC SES KANALI STÜDYOSU (HTML / CSS / JS BİLEŞENİ)
+# =====================================================================
+def build_voice_studio_html(cfg: dict) -> str:
+    cfg_json = json.dumps(cfg, ensure_ascii=False).replace("</", "<\\/")
+    return f"""<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>🔊 {html.escape(cfg['channelName'])} — {html.escape(cfg['groupName'])}</title>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+* {{ box-sizing: border-box; margin: 0; padding: 0; }}
+body {{
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  background: radial-gradient(circle at top left, #131c31 0%, #0b0e16 55%, #0f1022 100%);
+  color: #f1f5f9;
+  min-height: 100vh;
+  padding: 14px;
+  user-select: none;
+}}
+.studio {{
+  max-width: 1120px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}}
+.topbar {{
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  background: rgba(20, 24, 36, 0.92);
+  border: 1px solid rgba(255,255,255,0.09);
+  border-radius: 14px;
+  padding: 12px 16px;
+}}
+.tb-left {{ display: flex; align-items: center; gap: 12px; }}
+.vc-badge {{
+  width: 40px; height: 40px; border-radius: 12px;
+  background: linear-gradient(135deg, #5865f2, #10b981);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.25rem;
+}}
+.tb-title {{ font-size: 1.05rem; font-weight: 700; color: #f8fafc; }}
+.tb-sub {{ font-size: 0.78rem; color: #94a3b8; margin-top: 2px; display: flex; align-items: center; gap: 8px; }}
+.status-dot {{ width: 8px; height: 8px; border-radius: 50%; background: #64748b; display: inline-block; }}
+.status-dot.connected {{ background: #22c55e; box-shadow: 0 0 8px #22c55e; }}
+.status-dot.connecting {{ background: #f59e0b; box-shadow: 0 0 8px #f59e0b; }}
+.status-dot.error {{ background: #ef4444; }}
+.tb-actions {{ display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }}
+
+.btn {{
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 8px 13px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.12);
+  background: rgba(30, 35, 50, 0.95); color: #f1f5f9;
+  font-size: 0.83rem; font-weight: 600; cursor: pointer; transition: all 0.15s ease;
+  font-family: inherit;
+}}
+.btn:hover {{ background: rgba(48, 55, 78, 0.95); border-color: rgba(255,255,255,0.22); }}
+.btn:active {{ transform: scale(0.98); }}
+.btn-green {{ background: #16a34a; border-color: #22c55e; color: #fff; }}
+.btn-green:hover {{ background: #15803d; }}
+.btn-red {{ background: rgba(239, 68, 68, 0.18); border-color: rgba(239, 68, 68, 0.5); color: #fca5a5; }}
+.btn-red:hover {{ background: rgba(239, 68, 68, 0.32); }}
+.btn-danger-solid {{ background: #dc2626; border-color: #ef4444; color: #fff; }}
+.btn-danger-solid:hover {{ background: #b91c1c; }}
+.btn-accent {{ background: #5865f2; border-color: #6366f1; color: #fff; }}
+.btn-accent:hover {{ background: #4752c4; }}
+.btn-active {{ background: rgba(239, 68, 68, 0.24); border-color: #ef4444; color: #fecaca; }}
+.btn-recording {{ background: rgba(245, 158, 11, 0.25); border-color: #f59e0b; color: #fde68a; animation: pulseBorder 1s infinite; }}
+
+@keyframes pulseBorder {{
+  0%, 100% {{ box-shadow: 0 0 0 0 rgba(245,158,11,0.45); }}
+  50% {{ box-shadow: 0 0 0 5px rgba(245,158,11,0); }}
+}}
+
+.alert-banner {{
+  display: none;
+  background: rgba(245, 158, 11, 0.14);
+  border: 1px solid rgba(245, 158, 11, 0.42);
+  color: #fde68a;
+  padding: 12px 15px;
+  border-radius: 12px;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}}
+.alert-banner.show {{ display: flex; }}
+
+.main-grid {{
+  display: grid;
+  grid-template-columns: 1.55fr 1fr;
+  gap: 12px;
+}}
+@media (max-width: 820px) {{
+  .main-grid {{ grid-template-columns: 1fr; }}
+}}
+
+.panel {{
+  background: rgba(18, 22, 33, 0.90);
+  border: 1px solid rgba(255,255,255,0.08);
+  border-radius: 14px;
+  padding: 14px;
+}}
+.panel-head {{
+  display: flex; justify-content: space-between; align-items: center;
+  margin-bottom: 12px;
+}}
+.panel-title {{
+  font-size: 0.78rem; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.06em; color: #94a3b8;
+}}
+
+/* Katılımcı Kartları */
+.peers-grid {{
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+  gap: 10px;
+  min-height: 220px;
+  align-content: start;
+}}
+.peer-card {{
+  background: rgba(27, 32, 47, 0.92);
+  border: 2px solid rgba(255,255,255,0.07);
+  border-radius: 14px;
+  padding: 14px 12px 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  transition: border-color 0.14s, box-shadow 0.14s, transform 0.14s;
+  position: relative;
+}}
+.peer-card.speaking {{
+  border-color: #22c55e;
+  box-shadow: 0 0 20px rgba(34, 197, 94, 0.25);
+}}
+.peer-avatar {{
+  width: 58px; height: 58px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.4rem; font-weight: 800; color: #090c12;
+  border: 3px solid transparent;
+  transition: box-shadow 0.12s, border-color 0.12s;
+}}
+.peer-card.speaking .peer-avatar {{
+  border-color: #22c55e;
+  box-shadow: 0 0 0 4px rgba(34, 197, 94, 0.28);
+}}
+.peer-name {{
+  font-size: 0.9rem; font-weight: 700; color: #f8fafc;
+  text-align: center; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}}
+.peer-tags {{
+  display: flex; gap: 5px; flex-wrap: wrap; justify-content: center;
+}}
+.ptag {{
+  font-size: 0.69rem; font-weight: 600; padding: 2px 7px; border-radius: 999px;
+  background: rgba(255,255,255,0.07); color: #cbd5e1;
+}}
+.ptag.live {{ background: rgba(34,197,94,0.2); color: #86efac; }}
+.ptag.muted {{ background: rgba(239,68,68,0.2); color: #fca5a5; }}
+.ptag.ptt {{ background: rgba(88,101,242,0.22); color: #c7d2fe; }}
+
+.peer-vol {{
+  width: 100%; margin-top: 4px;
+  display: flex; align-items: center; gap: 6px; font-size: 0.72rem; color: #94a3b8;
+}}
+.peer-vol input[type="range"] {{ flex: 1; accent-color: #5865f2; cursor: pointer; }}
+.peer-mute-mini {{
+  background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.1);
+  color: #e2e8f0; border-radius: 6px; padding: 2px 6px; font-size: 0.72rem; cursor: pointer;
+}}
+.peer-mute-mini.off {{ background: rgba(239,68,68,0.25); border-color: #ef4444; }}
+
+/* PTT Büyük Telsiz Alanı */
+.ptt-zone {{
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}}
+.ptt-big-btn {{
+  width: 100%;
+  padding: 18px 16px;
+  border-radius: 14px;
+  border: 2px dashed rgba(88, 101, 242, 0.55);
+  background: rgba(88, 101, 242, 0.12);
+  color: #e0e7ff;
+  font-size: 0.98rem;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  transition: all 0.12s ease;
+  touch-action: none;
+}}
+.ptt-big-btn:hover {{ background: rgba(88, 101, 242, 0.2); }}
+.ptt-big-btn.transmitting {{
+  background: linear-gradient(135deg, #16a34a, #0d9488);
+  border: 2px solid #4ade80;
+  color: #ffffff;
+  box-shadow: 0 0 28px rgba(34, 197, 94, 0.38);
+  transform: scale(0.99);
+}}
+.ptt-hint {{ font-size: 0.76rem; opacity: 0.8; font-weight: 500; }}
+
+/* Alt Kontrol Çubuğu */
+.dock {{
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  background: rgba(13, 16, 24, 0.95);
+  border: 1px solid rgba(255,255,255,0.09);
+  border-radius: 14px;
+  padding: 10px 14px;
+}}
+.dock-group {{ display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }}
+
+/* Sağ Ayarlar Paneli */
+.ctrl-row {{
+  display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px;
+}}
+.ctrl-label {{
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: 0.78rem; color: #cbd5e1; font-weight: 600;
+}}
+select {{
+  width: 100%; padding: 8px 10px; border-radius: 9px;
+  background: rgba(11, 14, 22, 0.95); color: #f1f5f9;
+  border: 1px solid rgba(255,255,255,0.14); font-family: inherit; font-size: 0.82rem;
+}}
+input[type="range"] {{
+  width: 100%; accent-color: #5865f2; cursor: pointer;
+}}
+
+.mode-switch {{
+  display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+}}
+.mode-btn {{
+  padding: 8px; border-radius: 9px; border: 1px solid rgba(255,255,255,0.12);
+  background: rgba(15, 19, 30, 0.9); color: #94a3b8; font-size: 0.8rem;
+  font-weight: 600; cursor: pointer; font-family: inherit; transition: 0.15s;
+}}
+.mode-btn.active {{
+  background: rgba(88, 101, 242, 0.25); border-color: #6366f1; color: #fff;
+}}
+
+.keybind-box {{
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  background: rgba(11, 14, 22, 0.9); border: 1px solid rgba(255,255,255,0.12);
+  border-radius: 10px; padding: 8px 10px;
+}}
+.kbd {{
+  background: #1e293b; border: 1px solid #475569; border-bottom-width: 3px;
+  color: #f8fafc; padding: 4px 12px; border-radius: 7px;
+  font-size: 0.85rem; font-weight: 700; font-family: monospace;
+}}
+
+/* Ses Seviye Göstergesi (VU Meter) */
+.meter-wrap {{
+  position: relative;
+  height: 16px;
+  background: rgba(10, 12, 18, 0.95);
+  border: 1px solid rgba(255,255,255,0.12);
+  border-radius: 999px;
+  overflow: hidden;
+}}
+.meter-fill {{
+  height: 100%;
+  width: 0%;
+  background: linear-gradient(90deg, #22c55e 0%, #eab308 72%, #ef4444 100%);
+  transition: width 0.05s linear;
+}}
+.meter-thresh {{
+  position: absolute; top: 0; bottom: 0; width: 2px;
+  background: #f8fafc; box-shadow: 0 0 6px #fff;
+  left: 18%; pointer-events: none;
+}}
+
+.toggle-grid {{
+  display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+}}
+.chk {{
+  display: flex; align-items: center; gap: 7px;
+  background: rgba(13, 16, 24, 0.85); border: 1px solid rgba(255,255,255,0.08);
+  padding: 7px 9px; border-radius: 9px; font-size: 0.77rem; color: #cbd5e1; cursor: pointer;
+}}
+.chk input {{ accent-color: #5865f2; cursor: pointer; }}
+
+.log-box {{
+  margin-top: 8px;
+  font-size: 0.73rem;
+  color: #94a3b8;
+  background: rgba(10, 12, 18, 0.85);
+  border: 1px solid rgba(255,255,255,0.06);
+  border-radius: 9px;
+  padding: 8px 10px;
+  max-height: 76px;
+  overflow-y: auto;
+  line-height: 1.45;
+}}
+</style>
+</head>
+<body>
+<div class="studio">
+  <!-- Üst Başlık -->
+  <div class="topbar">
+    <div class="tb-left">
+      <div class="vc-badge">🔊</div>
+      <div>
+        <div class="tb-title" id="vcTitle"></div>
+        <div class="tb-sub">
+          <span class="status-dot" id="statusDot"></span>
+          <span id="statusText">Bağlanmaya hazır</span>
+          <span id="timerText" style="color:#64748b;"></span>
+        </div>
+      </div>
+    </div>
+    <div class="tb-actions">
+      <button class="btn btn-green" id="btnConnect">🎙️ Sese Bağlan</button>
+      <button class="btn btn-danger-solid" id="btnDisconnect" style="display:none;">📞 Ayrıl</button>
+      <button class="btn" id="btnSyncPeers" style="display:none;" title="Odadaki kişileri yeniden tara">🔄 Yenile</button>
+      <button class="btn btn-accent" id="btnPopout" title="Ayrı pencerede aç (sekmeler arasında gezerken ses kopmaz)">↗️ Ayrı Pencerede Aç</button>
+    </div>
+  </div>
+
+  <!-- Mikrofon İzin / Bilgi Uyarısı -->
+  <div class="alert-banner" id="alertBanner">
+    <span id="alertMsg"></span>
+    <button class="btn btn-accent" id="btnAlertPopout">🚀 Tam Yetkili Ses Penceresini Aç</button>
+  </div>
+
+  <!-- Ana Grid -->
+  <div class="main-grid">
+    <!-- Sol: Odadaki Katılımcılar + Bas-Konuş Alanı -->
+    <div class="panel">
+      <div class="panel-head">
+        <span class="panel-title" id="peerCountTitle">Odadaki Katılımcılar (0)</span>
+        <span style="font-size:0.75rem; color:#64748b;" id="roomCodeHint">WebRTC P2P HD Ses</span>
+      </div>
+
+      <div class="peers-grid" id="peersGrid"></div>
+
+      <div class="ptt-zone" id="pttZone">
+        <button class="ptt-big-btn" id="btnPttHold">
+          <span id="pttMainLabel">🎙️ BASILI TUT VE KONUŞ</span>
+          <span class="ptt-hint" id="pttSubLabel">Klavye kısayolu: [V] — Veya bu alana basılı tut</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Sağ: Bas-Konuş & Stüdyo Ses Ayarları -->
+    <div class="panel">
+      <div class="panel-head">
+        <span class="panel-title">🎛️ Ses & Bas-Konuş Ayarları</span>
+      </div>
+
+      <div class="ctrl-row">
+        <div class="ctrl-label"><span>Konuşma Modu</span></div>
+        <div class="mode-switch">
+          <button class="mode-btn active" id="modePtt">🎙️ Bas-Konuş (PTT)</button>
+          <button class="mode-btn" id="modeVad">🌊 Açık Mikrofon</button>
+        </div>
+      </div>
+
+      <div class="ctrl-row" id="pttSettingsBox">
+        <div class="ctrl-label"><span>Bas-Konuş Tuşu</span></div>
+        <div class="keybind-box">
+          <span class="kbd" id="keyDisplay">V</span>
+          <button class="btn" id="btnRecordKey">⌨️ Tuş Ata</button>
+        </div>
+        <div class="ctrl-label" style="margin-top:6px;">
+          <span>Bırakma Gecikmesi</span>
+          <span id="delayVal">200 ms</span>
+        </div>
+        <input type="range" id="rangeDelay" min="0" max="600" step="50" value="200" />
+      </div>
+
+      <div class="ctrl-row" id="vadSettingsBox" style="display:none;">
+        <div class="ctrl-label">
+          <span>Ses Algılama Eşiği (Gürültü Kapısı)</span>
+          <span id="vadVal">18%</span>
+        </div>
+        <input type="range" id="rangeVad" min="2" max="75" step="1" value="18" />
+      </div>
+
+      <div class="ctrl-row">
+        <div class="ctrl-label">
+          <span>Canlı Mikrofon Seviyesi</span>
+          <span id="dbText">Sessiz</span>
+        </div>
+        <div class="meter-wrap">
+          <div class="meter-fill" id="meterFill"></div>
+          <div class="meter-thresh" id="meterThresh" style="display:none;"></div>
+        </div>
+      </div>
+
+      <div class="ctrl-row">
+        <div class="ctrl-label">
+          <span>Mikrofon Kazancı</span>
+          <span id="gainVal">100%</span>
+        </div>
+        <input type="range" id="rangeGain" min="0" max="200" step="5" value="100" />
+      </div>
+
+      <div class="ctrl-row">
+        <div class="ctrl-label"><span>Mikrofon Cihazı</span></div>
+        <select id="micSelect"><option value="">Varsayılan Mikrofon</option></select>
+      </div>
+
+      <div class="ctrl-row">
+        <div class="ctrl-label"><span>Ses İşleme Filtreleri</span></div>
+        <div class="toggle-grid">
+          <label class="chk"><input type="checkbox" id="chkEcho" checked /> Yankı Engelleme</label>
+          <label class="chk"><input type="checkbox" id="chkNoise" checked /> Gürültü Bastırma</label>
+          <label class="chk"><input type="checkbox" id="chkAgc" checked /> Oto Kazanç</label>
+          <label class="chk"><input type="checkbox" id="chkSfx" checked /> Telsiz Efektleri</label>
+        </div>
+      </div>
+
+      <div class="log-box" id="logBox">Ses stüdyosu hazır. Bağlanmak için "Sese Bağlan" butonuna bas.</div>
+    </div>
+  </div>
+
+  <!-- Alt Discord Kontrol Çubuğu -->
+  <div class="dock">
+    <div class="dock-group">
+      <button class="btn" id="btnMute">🎤 Mikrofon Açık</button>
+      <button class="btn" id="btnDeafen">🎧 Kulaklık Açık</button>
+      <button class="btn" id="btnLoopback">🔊 Sesimi Test Et</button>
+    </div>
+    <div class="dock-group" style="font-size:0.77rem; color:#94a3b8;">
+      <span>💡 Klavye kısayolunun çalışması için bu pencere odakta olmalı.</span>
+    </div>
+  </div>
+</div>
+
+<script>
+const CFG = {cfg_json};
+
+// Durum Değişkenleri
+let peer = null;
+let audioCtx = null;
+let rawStream = null;
+let inputGainNode = null;
+let txGainNode = null;
+let localAnalyser = null;
+let processedDest = null;
+let loopbackGain = null;
+
+let isConnected = false;
+let isMuted = false;
+let isDeafened = false;
+let isLoopback = false;
+let talkMode = localStorage.getItem('ekip_talk_mode') || 'ptt'; // 'ptt' | 'vad'
+let pttKey = JSON.parse(localStorage.getItem('ekip_ptt_key') || '{{"code":"KeyV","label":"V"}}');
+let pttDelay = parseInt(localStorage.getItem('ekip_ptt_delay') || '200', 10);
+let vadThreshold = parseInt(localStorage.getItem('ekip_vad_thresh') || '18', 10);
+let micGainPct = parseInt(localStorage.getItem('ekip_mic_gain') || '100', 10);
+
+let recordingKey = false;
+let pttHeld = false;
+let pttTailTimer = null;
+let pttTailActive = false;
+let vadHangUntil = 0;
+let mySpeaking = false;
+let lastBroadcastSpeak = false;
+let connectStart = 0;
+let timerInterval = null;
+let rafId = null;
+
+// Bağlı Peer Haritaları
+const remotePeers = new Map(); // peerId -> {{ uid, name, color, call, conn, audioEl, gainNode, analyser, vol, localMute, speaking, muted, deafened, mode }}
+
+// DOM Elemanları
+const $ = (id) => document.getElementById(id);
+const peersGrid = $('peersGrid');
+const statusDot = $('statusDot');
+const statusText = $('statusText');
+const timerText = $('timerText');
+const logBox = $('logBox');
+
+function addLog(msg) {{
+  const t = new Date().toLocaleTimeString('tr-TR', {{ hour: '2-digit', minute: '2-digit', second: '2-digit' }});
+  const line = document.createElement('div');
+  line.textContent = `[${{t}}] ${{msg}}`;
+  logBox.prepend(line);
+  while (logBox.children.length > 20) logBox.removeChild(logBox.lastChild);
+}}
+
+function setStatus(state, text) {{
+  statusDot.className = 'status-dot ' + state;
+  statusText.textContent = text;
+}}
+
+function showAlert(msg) {{
+  $('alertMsg').textContent = msg;
+  $('alertBanner').classList.add('show');
+}}
+function hideAlert() {{
+  $('alertBanner').classList.remove('show');
+}}
+
+// Web Audio API Sentezli Discord/Telsiz Efektleri
+function playTone(type) {{
+  if (!$('chkSfx').checked) return;
+  try {{
+    const ctx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.connect(g);
+    g.connect(ctx.destination);
+    if (type === 'join') {{
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(520, now);
+      osc.frequency.setValueAtTime(740, now + 0.08);
+      g.gain.setValueAtTime(0.08, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      osc.start(now); osc.stop(now + 0.22);
+    }} else if (type === 'leave') {{
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(640, now);
+      osc.frequency.setValueAtTime(420, now + 0.08);
+      g.gain.setValueAtTime(0.08, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
+      osc.start(now); osc.stop(now + 0.22);
+    }} else if (type === 'ptt_on') {{
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(880, now);
+      g.gain.setValueAtTime(0.045, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.055);
+      osc.start(now); osc.stop(now + 0.06);
+    }} else if (type === 'ptt_off') {{
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(540, now);
+      g.gain.setValueAtTime(0.035, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+      osc.start(now); osc.stop(now + 0.055);
+    }} else if (type === 'mute') {{
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(360, now);
+      g.gain.setValueAtTime(0.05, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+      osc.start(now); osc.stop(now + 0.1);
+    }}
+  }} catch (e) {{}}
+}}
+
+function formatKeyLabel(e) {{
+  const map = {{
+    Space: 'SPACE (Boşluk)',
+    ControlLeft: 'Sol CTRL', ControlRight: 'Sağ CTRL',
+    AltLeft: 'Sol ALT', AltRight: 'Sağ ALT',
+    ShiftLeft: 'Sol SHIFT', ShiftRight: 'Sağ SHIFT',
+    CapsLock: 'CAPS LOCK', Tab: 'TAB', Backquote: '" / É',
+    Backslash: '\\\\', Enter: 'ENTER'
+  }};
+  if (map[e.code]) return map[e.code];
+  if (e.code.startsWith('Key')) return e.code.slice(3);
+  if (e.code.startsWith('Digit')) return e.code.slice(5);
+  return e.code;
+}}
+
+function syncModeUI() {{
+  const isPtt = talkMode === 'ptt';
+  $('modePtt').classList.toggle('active', isPtt);
+  $('modeVad').classList.toggle('active', !isPtt);
+  $('pttSettingsBox').style.display = isPtt ? 'flex' : 'none';
+  $('vadSettingsBox').style.display = isPtt ? 'none' : 'flex';
+  $('pttZone').style.display = isPtt ? 'flex' : 'none';
+  $('meterThresh').style.display = isPtt ? 'none' : 'block';
+  $('meterThresh').style.left = vadThreshold + '%';
+  $('keyDisplay').textContent = pttKey.label;
+  $('pttSubLabel').textContent = `Klavye kısayolu: [${{pttKey.label}}] — Veya bu alana basılı tut`;
+  $('delayVal').textContent = pttDelay + ' ms';
+  $('rangeDelay').value = pttDelay;
+  $('vadVal').textContent = vadThreshold + '%';
+  $('rangeVad').value = vadThreshold;
+  $('gainVal').textContent = micGainPct + '%';
+  $('rangeGain').value = micGainPct;
+  localStorage.setItem('ekip_talk_mode', talkMode);
+  broadcastState();
+  renderPeers();
+}}
+
+function renderPeers() {{
+  peersGrid.innerHTML = '';
+  let count = 0;
+
+  // 1. Kendi Kartım
+  if (isConnected) {{
+    count++;
+    const card = document.createElement('div');
+    card.className = 'peer-card' + (mySpeaking ? ' speaking' : '');
+    card.id = 'card-self';
+    const tags = [];
+    if (isDeafened) tags.push('<span class="ptag muted">🔇 Sağır</span>');
+    else if (isMuted) tags.push('<span class="ptag muted">🔇 Susturuldu</span>');
+    else if (mySpeaking) tags.push('<span class="ptag live">🎙️ Konuşuyor</span>');
+    else tags.push(`<span class="ptag ptt">${{talkMode === 'ptt' ? 'PTT: ' + pttKey.label : 'Açık Mic'}}</span>`);
+
+    card.innerHTML = `
+      <div class="peer-avatar" style="background:${{CFG.myColor}}">${{CFG.myName.charAt(0).toUpperCase()}}</div>
+      <div class="peer-name">${{escapeHtml(CFG.myName)}} (Sen)</div>
+      <div class="peer-tags">${{tags.join('')}}</div>
+    `;
+    peersGrid.appendChild(card);
+  }}
+
+  // 2. Uzak Katılımcılar
+  remotePeers.forEach((p, pid) => {{
+    count++;
+    const card = document.createElement('div');
+    card.className = 'peer-card' + (p.speaking && !p.localMute && !isDeafened ? ' speaking' : '');
+    card.id = 'card-' + pid;
+
+    const tags = [];
+    if (p.deafened) tags.push('<span class="ptag muted">🔇 Sağır</span>');
+    else if (p.muted) tags.push('<span class="ptag muted">🔇 Susturuldu</span>');
+    else if (p.speaking) tags.push('<span class="ptag live">🎙️ Konuşuyor</span>');
+    else tags.push('<span class="ptag">Bağlı</span>');
+
+    const initChar = (p.name || '?').charAt(0).toUpperCase();
+    card.innerHTML = `
+      <div class="peer-avatar" style="background:${{p.color || '#38bdf8'}}">${{escapeHtml(initChar)}}</div>
+      <div class="peer-name">${{escapeHtml(p.name || 'Üye')}}</div>
+      <div class="peer-tags">${{tags.join('')}}</div>
+      <div class="peer-vol">
+        <button class="peer-mute-mini ${{p.localMute ? 'off' : ''}}" data-pid="${{pid}}" title="Bu kişiyi kendin için sustur">${{p.localMute ? '🔇' : '🔊'}}</button>
+        <input type="range" min="0" max="200" step="5" value="${{p.vol}}" data-pid="${{pid}}" />
+        <span style="min-width:30px;text-align:right;">${{p.vol}}%</span>
+      </div>
+    `;
+
+    const muteBtn = card.querySelector('.peer-mute-mini');
+    const volSlider = card.querySelector('input[type="range"]');
+    const volSpan = card.querySelector('.peer-vol span');
+    muteBtn.addEventListener('click', () => {{
+      p.localMute = !p.localMute;
+      applyRemoteGain(p);
+      renderPeers();
+    }});
+    volSlider.addEventListener('input', (ev) => {{
+      p.vol = parseInt(ev.target.value, 10);
+      volSpan.textContent = p.vol + '%';
+      applyRemoteGain(p);
+    }});
+    peersGrid.appendChild(card);
+  }});
+
+  if (count === 0) {{
+    peersGrid.innerHTML = '<div style="grid-column:1/-1; text-align:center; padding:60px 10px; color:#64748b; font-size:0.88rem;">Henüz sese bağlı değilsin. Yukarıdan <strong>"🎙️ Sese Bağlan"</strong> butonuna bas.</div>';
+  }}
+  $('peerCountTitle').textContent = `Odadaki Katılımcılar (${{count}})`;
+}}
+
+function escapeHtml(s) {{
+  return String(s).replace(/[&<>"']/g, m => ({{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}}[m]));
+}}
+
+function applyRemoteGain(p) {{
+  if (!p.gainNode || !audioCtx) return;
+  const g = (isDeafened || p.localMute) ? 0 : (p.vol / 100);
+  p.gainNode.gain.setTargetAtTime(g, audioCtx.currentTime, 0.02);
+}}
+
+function applyAllRemoteGains() {{
+  remotePeers.forEach(p => applyRemoteGain(p));
+}}
+
+function broadcastState() {{
+  const payload = {{
+    type: 'state',
+    uid: CFG.myUid,
+    name: CFG.myName,
+    color: CFG.myColor,
+    speaking: mySpeaking,
+    muted: isMuted,
+    deafened: isDeafened,
+    mode: talkMode
+  }};
+  remotePeers.forEach(p => {{
+    if (p.conn && p.conn.open) {{
+      try {{ p.conn.send(payload); }} catch (e) {{}}
+    }}
+  }});
+}}
+
+async function refreshMicList() {{
+  try {{
+    const devs = await navigator.mediaDevices.enumerateDevices();
+    const mics = devs.filter(d => d.kind === 'audioinput');
+    const sel = $('micSelect');
+    const cur = sel.value;
+    sel.innerHTML = '<option value="">Varsayılan Mikrofon</option>';
+    mics.forEach((m, i) => {{
+      const opt = document.createElement('option');
+      opt.value = m.deviceId;
+      opt.textContent = m.label || `Mikrofon ${{i + 1}}`;
+      sel.appendChild(opt);
+    }});
+    if (cur) sel.value = cur;
+  }} catch (e) {{}}
+}}
+
+async function setupLocalAudio() {{
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {{
+    throw new Error('NO_MEDIA_API');
+  }}
+  const devId = $('micSelect').value;
+  const constraints = {{
+    audio: {{
+      deviceId: devId ? {{ exact: devId }} : undefined,
+      echoCancellation: $('chkEcho').checked,
+      noiseSuppression: $('chkNoise').checked,
+      autoGainControl: $('chkAgc').checked,
+    }},
+    video: false
+  }};
+  rawStream = await navigator.mediaDevices.getUserMedia(constraints);
+  await refreshMicList();
+
+  if (!audioCtx) {{
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  }}
+  if (audioCtx.state === 'suspended') await audioCtx.resume();
+
+  const src = audioCtx.createMediaStreamSource(rawStream);
+  inputGainNode = audioCtx.createGain();
+  inputGainNode.gain.value = micGainPct / 100;
+
+  localAnalyser = audioCtx.createAnalyser();
+  localAnalyser.fftSize = 512;
+
+  txGainNode = audioCtx.createGain();
+  txGainNode.gain.value = 0;
+
+  processedDest = audioCtx.createMediaStreamDestination();
+
+  loopbackGain = audioCtx.createGain();
+  loopbackGain.gain.value = isLoopback ? 0.85 : 0;
+
+  src.connect(inputGainNode);
+  inputGainNode.connect(localAnalyser);
+  inputGainNode.connect(txGainNode);
+  txGainNode.connect(processedDest);
+  txGainNode.connect(loopbackGain);
+  loopbackGain.connect(audioCtx.destination);
+}}
+
+function startAudioLoop() {{
+  const data = new Uint8Array(localAnalyser.fftSize);
+  function tick() {{
+    if (!isConnected || !localAnalyser) return;
+    localAnalyser.getByteTimeDomainData(data);
+    let sum = 0;
+    for (let i = 0; i < data.length; i++) {{
+      const v = (data[i] - 128) / 128;
+      sum += v * v;
+    }}
+    const rms = Math.sqrt(sum / data.length);
+    const level = Math.min(100, Math.round(rms * 280));
+    $('meterFill').style.width = level + '%';
+    $('dbText').textContent = level > 3 ? (level + '%') : 'Sessiz';
+
+    let wantTx = false;
+    if (!isMuted && !isDeafened) {{
+      if (talkMode === 'ptt') {{
+        wantTx = pttHeld || pttTailActive;
+      }} else {{
+        const now = performance.now();
+        if (level >= vadThreshold) vadHangUntil = now + 350;
+        wantTx = now < vadHangUntil;
+      }}
+    }}
+
+    if (txGainNode && audioCtx) {{
+      txGainNode.gain.setTargetAtTime(wantTx ? 1.0 : 0.0, audioCtx.currentTime, 0.015);
+    }}
+
+    const nowSpeaking = wantTx && (talkMode === 'ptt' ? true : level >= Math.max(3, vadThreshold - 5));
+    if (nowSpeaking !== mySpeaking) {{
+      mySpeaking = nowSpeaking;
+      const selfCard = $('card-self');
+      if (selfCard) selfCard.classList.toggle('speaking', mySpeaking);
+      $('btnPttHold').classList.toggle('transmitting', talkMode === 'ptt' && wantTx);
+      if (mySpeaking !== lastBroadcastSpeak) {{
+        lastBroadcastSpeak = mySpeaking;
+        broadcastState();
+      }}
+    }}
+
+    // Uzak konuşanların ses aktivitesini yerelden de ölç
+    remotePeers.forEach((p, pid) => {{
+      if (p.analyser && !p.localMute && !isDeafened) {{
+        const rbuf = new Uint8Array(p.analyser.fftSize);
+        p.analyser.getByteTimeDomainData(rbuf);
+        let rs = 0;
+        for (let j = 0; j < rbuf.length; j++) {{
+          const rv = (rbuf[j] - 128) / 128;
+          rs += rv * rv;
+        }}
+        const rlvl = Math.sqrt(rs / rbuf.length) * 280;
+        const card = $('card-' + pid);
+        if (card) card.classList.toggle('speaking', (p.speaking || rlvl > 6) && !p.muted && !p.deafened);
+      }}
+    }});
+
+    rafId = requestAnimationFrame(tick);
+  }}
+  rafId = requestAnimationFrame(tick);
+}}
+
+function ensureRemoteEntry(pid, meta) {{
+  if (!remotePeers.has(pid)) {{
+    const known = CFG.allMemberPeers.find(x => x.peerId === pid) || {{}};
+    remotePeers.set(pid, {{
+      uid: (meta && meta.uid) || known.uid || 0,
+      name: (meta && meta.name) || known.name || 'Üye',
+      color: (meta && meta.color) || known.color || '#38bdf8',
+      call: null, conn: null, audioEl: null, gainNode: null, analyser: null,
+      vol: 100, localMute: false, speaking: false, muted: false, deafened: false, mode: 'ptt'
+    }});
+  }} else if (meta) {{
+    const p = remotePeers.get(pid);
+    if (meta.name) p.name = meta.name;
+    if (meta.color) p.color = meta.color;
+    if (meta.uid) p.uid = meta.uid;
+  }}
+  return remotePeers.get(pid);
+}}
+
+function attachRemoteStream(pid, stream) {{
+  const p = ensureRemoteEntry(pid);
+  if (p.audioEl) {{
+    try {{ p.audioEl.pause(); p.audioEl.srcObject = null; }} catch (e) {{}}
+  }}
+  const el = document.createElement('audio');
+  el.srcObject = stream;
+  el.autoplay = true;
+  el.playsInline = true;
+  el.muted = true; // Sesi Web Audio GainNode üzerinden vereceğiz (%200 destekli)
+  el.play().catch(() => {{}});
+  p.audioEl = el;
+
+  try {{
+    const src = audioCtx.createMediaStreamSource(stream);
+    const gain = audioCtx.createGain();
+    const analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 256;
+    src.connect(analyser);
+    analyser.connect(gain);
+    gain.connect(audioCtx.destination);
+    p.gainNode = gain;
+    p.analyser = analyser;
+    applyRemoteGain(p);
+  }} catch (e) {{
+    // Fallback: doğrudan <audio> oynat
+    el.muted = isDeafened || p.localMute;
+  }}
+  renderPeers();
+}}
+
+function setupDataConn(c) {{
+  const pid = c.peer;
+  const p = ensureRemoteEntry(pid, c.metadata);
+  p.conn = c;
+  c.on('open', () => {{
+    c.send({{
+      type: 'state', uid: CFG.myUid, name: CFG.myName, color: CFG.myColor,
+      speaking: mySpeaking, muted: isMuted, deafened: isDeafened, mode: talkMode
+    }});
+  }});
+  c.on('data', (msg) => {{
+    if (msg && msg.type === 'state') {{
+      const entry = ensureRemoteEntry(pid, msg);
+      entry.speaking = !!msg.speaking;
+      entry.muted = !!msg.muted;
+      entry.deafened = !!msg.deafened;
+      entry.mode = msg.mode || 'ptt';
+      renderPeers();
+    }}
+  }});
+  c.on('close', () => removePeer(pid));
+}}
+
+function setupMediaCall(call) {{
+  const pid = call.peer;
+  const p = ensureRemoteEntry(pid, call.metadata);
+  p.call = call;
+  call.on('stream', (remoteStream) => {{
+    attachRemoteStream(pid, remoteStream);
+    addLog(`${{p.name}} ile ses bağlantısı kuruldu.`);
+  }});
+  call.on('close', () => removePeer(pid));
+  call.on('error', () => removePeer(pid));
+}}
+
+function removePeer(pid) {{
+  const p = remotePeers.get(pid);
+  if (!p) return;
+  try {{ if (p.audioEl) {{ p.audioEl.pause(); p.audioEl.srcObject = null; }} }} catch (e) {{}}
+  try {{ if (p.call) p.call.close(); }} catch (e) {{}}
+  try {{ if (p.conn) p.conn.close(); }} catch (e) {{}}
+  remotePeers.delete(pid);
+  addLog(`${{p.name}} kanaldan ayrıldı.`);
+  playTone('leave');
+  renderPeers();
+}}
+
+function callTargetPeer(target) {{
+  if (!peer || !isConnected || target.peerId === CFG.myPeerId) return;
+  if (remotePeers.has(target.peerId) && remotePeers.get(target.peerId).call) return;
+  const meta = {{ uid: CFG.myUid, name: CFG.myName, color: CFG.myColor }};
+  try {{
+    const call = peer.call(target.peerId, processedDest.stream, {{ metadata: meta }});
+    if (call) setupMediaCall(call);
+    const dc = peer.connect(target.peerId, {{ metadata: meta }});
+    if (dc) setupDataConn(dc);
+  }} catch (e) {{}}
+}}
+
+function discoverPeers() {{
+  const targets = CFG.allMemberPeers.filter(x => x.peerId !== CFG.myPeerId);
+  targets.forEach(t => callTargetPeer(t));
+}}
+
+async function connectVoice() {{
+  if (isConnected) return;
+  hideAlert();
+  if (typeof Peer === 'undefined') {{
+    setStatus('error', 'WebRTC kütüphanesi yüklenemedi');
+    addLog('PeerJS yüklenemedi. İnternet bağlantını kontrol et.');
+    return;
+  }}
+
+  setStatus('connecting', 'Mikrofon başlatılıyor…');
+  try {{
+    await setupLocalAudio();
+  }} catch (err) {{
+    setStatus('error', 'Mikrofon izni alınamadı');
+    addLog('Mikrofon erişimi engellendi: ' + (err.message || err.name));
+    showAlert('Tarayıcı gömülü çerçeve içinde mikrofon iznini engelledi veya izin verilmedi. "Tam Yetkili Ses Penceresini Aç" butonuna basarak sorunsuz bağlanabilirsin.');
+    return;
+  }}
+
+  setStatus('connecting', 'Ses sunucusuna bağlanılıyor…');
+  peer = new Peer(CFG.myPeerId, {{
+    debug: 0,
+    config: {{
+      iceServers: [
+        {{ urls: 'stun:stun.l.google.com:19302' }},
+        {{ urls: 'stun:stun1.l.google.com:19302' }},
+        {{ urls: 'stun:stun2.l.google.com:19302' }},
+        {{ urls: 'stun:stun3.l.google.com:19302' }},
+        {{ urls: 'stun:global.stun.twilio.com:3478' }}
+      ]
+    }}
+  }});
+
+  peer.on('open', () => {{
+    isConnected = true;
+    connectStart = Date.now();
+    $('btnConnect').style.display = 'none';
+    $('btnDisconnect').style.display = 'inline-flex';
+    $('btnSyncPeers').style.display = 'inline-flex';
+    setStatus('connected', 'Bağlı · HD Ses');
+    addLog(`"${{CFG.channelName}}" kanalına bağlandın.`);
+    playTone('join');
+    renderPeers();
+    startAudioLoop();
+    discoverPeers();
+
+    timerInterval = setInterval(() => {{
+      const s = Math.floor((Date.now() - connectStart) / 1000);
+      const mm = String(Math.floor(s / 60)).padStart(2, '0');
+      const ss = String(s % 60).padStart(2, '0');
+      timerText.textContent = `· ${{mm}}:${{ss}}`;
+    }}, 1000);
+  }});
+
+  peer.on('call', (incomingCall) => {{
+    incomingCall.answer(processedDest.stream);
+    setupMediaCall(incomingCall);
+    playTone('join');
+  }});
+
+  peer.on('connection', (dc) => {{
+    setupDataConn(dc);
+  }});
+
+  peer.on('error', (err) => {{
+    if (err.type === 'peer-unavailable') return; // Çevrimdışı grup üyeleri normaldir
+    if (err.type === 'unavailable-id') {{
+      setStatus('error', 'Bu kanalda zaten başka bir pencerede bağlısın');
+      addLog('Aynı hesap başka bir sekmede/pencerede bu ses kanalında aktif.');
+      disconnectVoice(true);
+      return;
+    }}
+    addLog('Bağlantı uyarısı: ' + err.type);
+  }});
+}}
+
+function disconnectVoice(silent) {{
+  isConnected = false;
+  pttHeld = false;
+  pttTailActive = false;
+  mySpeaking = false;
+  if (rafId) cancelAnimationFrame(rafId);
+  if (timerInterval) clearInterval(timerInterval);
+  timerText.textContent = '';
+
+  remotePeers.forEach((p, pid) => {{
+    try {{ if (p.audioEl) {{ p.audioEl.pause(); p.audioEl.srcObject = null; }} }} catch (e) {{}}
+    try {{ if (p.call) p.call.close(); }} catch (e) {{}}
+    try {{ if (p.conn) p.conn.close(); }} catch (e) {{}}
+  }});
+  remotePeers.clear();
+
+  if (peer) {{ try {{ peer.destroy(); }} catch (e) {{}} peer = null; }}
+  if (rawStream) {{ rawStream.getTracks().forEach(t => t.stop()); rawStream = null; }}
+
+  $('btnConnect').style.display = 'inline-flex';
+  $('btnDisconnect').style.display = 'none';
+  $('btnSyncPeers').style.display = 'none';
+  $('btnPttHold').classList.remove('transmitting');
+  $('meterFill').style.width = '0%';
+  $('dbText').textContent = 'Sessiz';
+  setStatus('', 'Bağlantı kesildi');
+  if (!silent) {{
+    playTone('leave');
+    addLog('Ses kanalından ayrıldın.');
+  }}
+  renderPeers();
+}}
+
+// Bas-Konuş Kontrolü
+function pttPress() {{
+  if (!isConnected || talkMode !== 'ptt' || isMuted || isDeafened) return;
+  if (pttTailTimer) {{ clearTimeout(pttTailTimer); pttTailTimer = null; }}
+  if (!pttHeld) {{
+    pttHeld = true;
+    pttTailActive = true;
+    playTone('ptt_on');
+    $('btnPttHold').classList.add('transmitting');
+    $('pttMainLabel').textContent = '🔴 KONUŞUYORSUN…';
+  }}
+}}
+
+function pttRelease() {{
+  if (!pttHeld) return;
+  pttHeld = false;
+  $('pttMainLabel').textContent = '🎙️ BASILI TUT VE KONUŞ';
+  if (pttDelay > 0) {{
+    pttTailTimer = setTimeout(() => {{
+      pttTailActive = false;
+      $('btnPttHold').classList.remove('transmitting');
+      playTone('ptt_off');
+    }}, pttDelay);
+  }} else {{
+    pttTailActive = false;
+    $('btnPttHold').classList.remove('transmitting');
+    playTone('ptt_off');
+  }}
+}}
+
+// Klavye Dinleyicileri
+window.addEventListener('keydown', (e) => {{
+  if (recordingKey) {{
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.code !== 'Escape') {{
+      pttKey = {{ code: e.code, label: formatKeyLabel(e) }};
+      localStorage.setItem('ekip_ptt_key', JSON.stringify(pttKey));
+      addLog('Yeni Bas-Konuş tuşu atandı: ' + pttKey.label);
+    }}
+    recordingKey = false;
+    $('btnRecordKey').classList.remove('btn-recording');
+    $('btnRecordKey').textContent = '⌨️ Tuş Ata';
+    syncModeUI();
+    return;
+  }}
+  if (talkMode === 'ptt' && e.code === pttKey.code && !e.repeat) {{
+    const tag = (e.target && e.target.tagName) || '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (e.code === 'Space') e.preventDefault();
+    pttPress();
+  }}
+}});
+
+window.addEventListener('keyup', (e) => {{
+  if (talkMode === 'ptt' && e.code === pttKey.code) {{
+    pttRelease();
+  }}
+}});
+window.addEventListener('blur', () => pttRelease());
+window.addEventListener('beforeunload', () => disconnectVoice(true));
+
+// Etkileşim Bağlantıları
+$('btnConnect').addEventListener('click', connectVoice);
+$('btnDisconnect').addEventListener('click', () => disconnectVoice(false));
+$('btnSyncPeers').addEventListener('click', () => {{
+  addLog('Odadaki üyeler taranıyor…');
+  discoverPeers();
+}});
+
+const pttBtn = $('btnPttHold');
+pttBtn.addEventListener('pointerdown', (e) => {{ e.preventDefault(); pttPress(); }});
+pttBtn.addEventListener('pointerup', () => pttRelease());
+pttBtn.addEventListener('pointerleave', () => pttRelease());
+pttBtn.addEventListener('pointercancel', () => pttRelease());
+
+$('modePtt').addEventListener('click', () => {{ talkMode = 'ptt'; syncModeUI(); }});
+$('modeVad').addEventListener('click', () => {{ talkMode = 'vad'; pttRelease(); syncModeUI(); }});
+
+$('btnRecordKey').addEventListener('click', () => {{
+  recordingKey = true;
+  $('btnRecordKey').classList.add('btn-recording');
+  $('btnRecordKey').textContent = 'Tuşa bas (ESC iptal)…';
+}});
+
+$('rangeDelay').addEventListener('input', (e) => {{
+  pttDelay = parseInt(e.target.value, 10);
+  $('delayVal').textContent = pttDelay + ' ms';
+  localStorage.setItem('ekip_ptt_delay', pttDelay);
+}});
+
+$('rangeVad').addEventListener('input', (e) => {{
+  vadThreshold = parseInt(e.target.value, 10);
+  $('vadVal').textContent = vadThreshold + '%';
+  $('meterThresh').style.left = vadThreshold + '%';
+  localStorage.setItem('ekip_vad_thresh', vadThreshold);
+}});
+
+$('rangeGain').addEventListener('input', (e) => {{
+  micGainPct = parseInt(e.target.value, 10);
+  $('gainVal').textContent = micGainPct + '%';
+  localStorage.setItem('ekip_mic_gain', micGainPct);
+  if (inputGainNode && audioCtx) {{
+    inputGainNode.gain.setTargetAtTime(micGainPct / 100, audioCtx.currentTime, 0.02);
+  }}
+}});
+
+$('btnMute').addEventListener('click', () => {{
+  isMuted = !isMuted;
+  if (isMuted) pttRelease();
+  $('btnMute').classList.toggle('btn-active', isMuted);
+  $('btnMute').textContent = isMuted ? '🔇 Mikrofon Kapalı' : '🎤 Mikrofon Açık';
+  playTone('mute');
+  broadcastState();
+  renderPeers();
+}});
+
+$('btnDeafen').addEventListener('click', () => {{
+  isDeafened = !isDeafened;
+  if (isDeafened) {{
+    isMuted = true;
+    pttRelease();
+    $('btnMute').classList.add('btn-active');
+    $('btnMute').textContent = '🔇 Mikrofon Kapalı';
+  }}
+  $('btnDeafen').classList.toggle('btn-active', isDeafened);
+  $('btnDeafen').textContent = isDeafened ? '🔕 Sağırlaştırıldı' : '🎧 Kulaklık Açık';
+  playTone('mute');
+  applyAllRemoteGains();
+  broadcastState();
+  renderPeers();
+}});
+
+$('btnLoopback').addEventListener('click', () => {{
+  isLoopback = !isLoopback;
+  $('btnLoopback').classList.toggle('btn-accent', isLoopback);
+  $('btnLoopback').textContent = isLoopback ? '🔊 Test Aktif (Kapat)' : '🔊 Sesimi Test Et';
+  if (loopbackGain && audioCtx) {{
+    loopbackGain.gain.setTargetAtTime(isLoopback ? 0.85 : 0, audioCtx.currentTime, 0.02);
+  }}
+}});
+
+$('micSelect').addEventListener('change', async () => {{
+  if (isConnected) {{
+    addLog('Mikrofon değiştiriliyor…');
+    disconnectVoice(true);
+    setTimeout(connectVoice, 250);
+  }}
+}});
+
+// Ayrı Pencerede Aç (Pop-out)
+function openPopout() {{
+  if (isConnected) disconnectVoice(true);
+  const clone = document.documentElement.cloneNode(true);
+  const popGrid = clone.querySelector('#peersGrid');
+  if (popGrid) popGrid.innerHTML = '';
+  const popAlert = clone.querySelector('#alertBanner');
+  if (popAlert) popAlert.classList.remove('show');
+  const htmlStr = '<!DOCTYPE html>\\n' + clone.outerHTML;
+  const blob = new Blob([htmlStr], {{ type: 'text/html;charset=utf-8' }});
+  const url = URL.createObjectURL(blob);
+  const w = window.open(url, 'ekip_voice_' + CFG.roomHash, 'width=1020,height=740,resizable=yes,scrollbars=yes');
+  if (!w) {{
+    showAlert('Tarayıcın açılır pencereyi (pop-up) engelledi. Adres çubuğundan pop-up izni verip tekrar dene.');
+  }} else {{
+    addLog('Ses kanalı ayrı pencerede açıldı.');
+  }}
+}}
+$('btnPopout').addEventListener('click', openPopout);
+$('btnAlertPopout').addEventListener('click', openPopout);
+
+// İlk Başlatma
+$('vcTitle').textContent = `${{CFG.channelName}} · ${{CFG.groupName}}`;
+if (window.opener) {{
+  $('btnPopout').style.display = 'none';
+}}
+syncModeUI();
+refreshMicList();
+renderPeers();
+</script>
+</body>
+</html>"""
+
+
+# =====================================================================
+# DAVET KODU & OTURUM KONTROLÜ
+# =====================================================================
 if raw_inv := st.query_params.get("davet"):
     st.session_state["pending_invite"] = raw_inv.strip().upper()
 
-# ---------- Giriş / Kayıt Ekranı ----------
 me = me_()
 if not me:
-    _, mid, _ = st.columns([1, 1.35, 1])
+    _, mid, _ = st.columns([1, 1.3, 1])
     with mid:
         render_html("""
-        <div style="text-align:center; padding: 36px 0 20px;">
+        <div style="text-align:center; padding: 18px 0 18px;">
           <div style="font-size:2.6rem;">⚡</div>
           <h1 style="margin:6px 0 4px; font-size:1.85rem; color:#f8fafc;">Ekip Alanı</h1>
-          <p style="margin:0; color:#94a3b8; font-size:0.92rem;">Ekibinle sohbet et, görev planla, anket aç, dosya paylaş.</p>
+          <p style="margin:0; color:#94a3b8; font-size:0.92rem;">Grup sohbeti, bas-konuş ses kanalları, görevler, anketler ve dosyalar.</p>
         </div>
         """)
         if pinv := st.session_state.get("pending_invite"):
@@ -676,8 +2104,9 @@ if not me:
     st.stop()
 
 touch_seen(me["id"])
+cleanup_stale_voice()
 
-# ---------- Bekleyen Davet Linkini İşle ----------
+# Bekleyen davet linki varsa kullanıcıyı otomatik gruba ekle
 if pinv := st.session_state.pop("pending_invite", None):
     st.query_params.pop("davet", None)
     g_inv = q("SELECT * FROM groups WHERE code=?", (pinv,), one=True)
@@ -688,7 +2117,9 @@ if pinv := st.session_state.pop("pending_invite", None):
     else:
         st.toast("⚠️ Davet linki geçersiz veya yenilenmiş.")
 
-# ---------- Discord Tarzı Sol Menü ----------
+# =====================================================================
+# DISCORD TARZI SOL MENÜ
+# =====================================================================
 groups = q("SELECT g.* FROM groups g JOIN members m ON m.gid=g.id WHERE m.uid=? ORDER BY g.name", (me["id"],))
 if "page" not in st.session_state:
     st.session_state["page"] = "chat"
@@ -721,6 +2152,7 @@ with st.sidebar:
                     w=True,
                 )
                 q("INSERT INTO members VALUES(?,?)", (new_id, me["id"]), w=True)
+                ensure_voice_channels(new_id)
                 st.query_params["g"] = str(new_id)
                 st.session_state["page"] = "chat"
                 rr()
@@ -739,10 +2171,11 @@ with st.sidebar:
                     st.error("Kod bulunamadı.")
 
     if gid is not None:
-        st.markdown(
-            "<div style='font-size:0.7rem; color:#64748b; font-weight:700; margin:14px 0 6px; letter-spacing:.07em;'>KANALLAR</div>",
-            unsafe_allow_html=True,
-        )
+        G_sb = next(g for g in groups if g["id"] == gid)
+        is_owner_sb = G_sb["owner"] == me["id"]
+
+        # METİN KANALLARI
+        render_html("<div class='sb-cat'>METİN KANALLARI</div>")
         open_tasks = q("SELECT COUNT(*) c FROM tasks WHERE gid=? AND status!='done'", (gid,), one=True)["c"]
         nav_items = [
             ("chat", "#  sohbet"),
@@ -750,7 +2183,6 @@ with st.sidebar:
             ("polls", "#  anketler"),
             ("notes", "#  notlar"),
             ("files", "#  dosyalar"),
-            ("members", "#  üyeler-ve-davet"),
         ]
         for key, label in nav_items:
             active = st.session_state["page"] == key
@@ -758,9 +2190,62 @@ with st.sidebar:
                 st.session_state["page"] = key
                 rr()
 
+        # SES KANALLARI
+        vcs = ensure_voice_channels(gid)
+        vp_rows = q(
+            "SELECT vp.vc_id, u.id, u.name FROM voice_presence vp JOIN users u ON u.id=vp.uid WHERE vp.gid=? ORDER BY vp.joined_at",
+            (gid,),
+        )
+        render_html("<div class='sb-cat'>SES KANALLARI</div>")
+        active_vc_id = st.session_state.get("active_vc_id")
+        for vc in vcs:
+            occ = [r for r in vp_rows if r["vc_id"] == vc["id"]]
+            lim_txt = f"  ({len(occ)}/{vc['user_limit']})" if vc["user_limit"] else (f"  ({len(occ)})" if occ else "")
+            is_sel = st.session_state["page"] == "voice" and active_vc_id == vc["id"]
+            if st.button(f"🔊  {vc['name']}{lim_txt}", key=f"vc_nav_{vc['id']}", use_container_width=True, type="primary" if is_sel else "secondary"):
+                st.session_state["page"] = "voice"
+                st.session_state["active_vc_id"] = vc["id"]
+                rhash = make_room_hash(G_sb["code"], vc["id"])
+                q(
+                    "INSERT OR REPLACE INTO voice_presence(gid,uid,vc_id,peer_id,joined_at,last_ping) VALUES(?,?,?,?,?,?)",
+                    (gid, me["id"], vc["id"], make_peer_id(rhash, me["id"]), time.time(), time.time()),
+                    w=True,
+                )
+                rr()
+            if occ:
+                occ_html = "".join(
+                    f"<div class='vc-occ-item'><span class='vc-occ-dot'></span><span>{html.escape(r['name'])}</span></div>"
+                    for r in occ
+                )
+                render_html(f"<div class='vc-occ-list'>{occ_html}</div>")
+
+        if is_owner_sb:
+            with st.popover("➕ Ses Kanalı Ekle", use_container_width=True):
+                with st.form("add_vc_form", clear_on_submit=True):
+                    vname = st.text_input("Kanal adı", placeholder="ör. Toplantı Odası")
+                    vlim = st.number_input("Kişi limiti (0 = sınırsız)", min_value=0, max_value=50, value=0)
+                    if st.form_submit_button("Ekle", type="primary", use_container_width=True) and vname.strip():
+                        q(
+                            "INSERT INTO voice_channels(gid,name,user_limit,created) VALUES(?,?,?,?)",
+                            (gid, vname.strip(), int(vlim), time.time()),
+                            w=True,
+                        )
+                        rr()
+
+        # YÖNETİM
+        render_html("<div class='sb-cat'>YÖNETİM</div>")
+        if st.button(
+            "⚙️  üyeler-ve-davet",
+            key="nav_members",
+            use_container_width=True,
+            type="primary" if st.session_state["page"] == "members" else "secondary",
+        ):
+            st.session_state["page"] = "members"
+            rr()
+
     st.divider()
 
-    # Alt Kullanıcı Paneli (Discord Tarzı)
+    # Alt Kullanıcı Paneli
     my_col = ucolor(me["id"])
     my_init = html.escape(me["name"][0].upper())
     my_status = html.escape(me["status_text"] or "Çevrimiçi")
@@ -771,8 +2256,8 @@ with st.sidebar:
         <span class="dot-on"></span>
       </div>
       <div style="overflow:hidden; flex:1;">
-        <div style="font-weight:600; font-size:0.88rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{html.escape(me['name'])}</div>
-        <div style="font-size:0.73rem; color:#94a3b8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{my_status}</div>
+        <div style="font-weight:600; font-size:0.86rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{html.escape(me['name'])}</div>
+        <div style="font-size:0.72rem; color:#94a3b8; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">{my_status}</div>
       </div>
     </div>
     """)
@@ -780,11 +2265,12 @@ with st.sidebar:
     u_c1, u_c2 = st.columns(2)
     with u_c1.popover("✏️ Durum", use_container_width=True):
         with st.form("st_form"):
-            st_txt = st.text_input("Özel durumun", value=me["status_text"] or "", placeholder="ör. Kod yazıyor, Müsait…", max_chars=40)
+            st_txt = st.text_input("Özel durumun", value=me["status_text"] or "", placeholder="ör. Kod yazıyor…", max_chars=40)
             if st.form_submit_button("Kaydet", type="primary", use_container_width=True):
                 q("UPDATE users SET status_text=? WHERE id=?", (st_txt.strip(), me["id"]), w=True)
                 rr()
     if u_c2.button("🚪 Çıkış", use_container_width=True):
+        q("DELETE FROM voice_presence WHERE uid=?", (me["id"],), w=True)
         q("DELETE FROM sessions WHERE token=?", (st.session_state.get("tok"),), w=True)
         st.session_state.clear()
         st.query_params.clear()
@@ -809,11 +2295,10 @@ cnt_mem = q("SELECT COUNT(*) c FROM members WHERE gid=?", (gid,), one=True)["c"]
 page = st.session_state["page"]
 
 # =====================================================================
-# 1. SOHBET (WhatsApp Web + Discord Hibrit)
+# 1. SOHBET (WhatsApp Web + Discord + Sesli Mesaj + Emoji Tepkileri)
 # =====================================================================
 if page == "chat":
-    # Üst Kanal Başlığı + Sağda Kompakt Araç Tuşları
-    h_left, h_tools = st.columns([3.3, 2.2])
+    h_left, h_tools = st.columns([3.2, 2.3], vertical_alignment="center")
     with h_left:
         render_html(f"""
         <div class="channel-bar" style="margin-bottom:0;">
@@ -826,13 +2311,14 @@ if page == "chat":
         </div>
         """)
     with h_tools:
-        t1, t2, t3, t4 = st.columns(4)
+        t1, t2, t3, t4, t5 = st.columns(5)
         with t1.popover("🔍", help="Mesajlarda ara", use_container_width=True):
             search_q = st.text_input("Sohbette ara", placeholder="Kelime yaz…", key=f"sq_{gid}")
-        with t2.popover("📎", help="Sohbete görsel veya dosya at", use_container_width=True):
+
+        with t2.popover("📎", help="Görsel / Dosya gönder", use_container_width=True):
             with st.form(f"chat_up_{gid}", clear_on_submit=True):
-                c_file = st.file_uploader("Fotoğraf / Dosya", key=f"cf_{gid}_{st.session_state.get('cfn', 0)}")
-                c_cap = st.text_input("Açıklama (isteğe bağlı)", placeholder="Mesaj ekle…")
+                c_file = st.file_uploader("Dosya veya fotoğraf", key=f"cf_{gid}_{st.session_state.get('cfn', 0)}")
+                c_cap = st.text_input("Açıklama", placeholder="İsteğe bağlı mesaj…")
                 if st.form_submit_button("Gönder", type="primary", use_container_width=True) and c_file:
                     fid = save_uploaded_file(gid, me["id"], c_file)
                     q(
@@ -842,7 +2328,23 @@ if page == "chat":
                     )
                     st.session_state["cfn"] = st.session_state.get("cfn", 0) + 1
                     rr()
-        with t3.popover("↩️", help="Yanıtla veya mesaj sil", use_container_width=True):
+
+        with t3.popover("🎤", help="Sesli mesaj gönder", use_container_width=True):
+            if hasattr(st, "audio_input"):
+                aud = st.audio_input("Ses kaydı al", key=f"aud_{gid}_{st.session_state.get('audn', 0)}")
+                if aud is not None and st.button("📤 Sesli Mesajı Gönder", type="primary", use_container_width=True):
+                    fid = save_raw_bytes_file(gid, me["id"], f"sesli-mesaj-{int(time.time())}.wav", aud.getvalue())
+                    q(
+                        "INSERT INTO messages(gid,uid,text,ts,reply_to,file_id) VALUES(?,?,?,?,?,?)",
+                        (gid, me["id"], "", time.time(), st.session_state.pop(f"reply_{gid}", None), fid),
+                        w=True,
+                    )
+                    st.session_state["audn"] = st.session_state.get("audn", 0) + 1
+                    rr()
+            else:
+                st.caption("Canlı ses için sol menüdeki **🔊 Ses Kanalları**nı kullanabilirsin.")
+
+        with t4.popover("↩️", help="Yanıtla, tepki ver veya sil", use_container_width=True):
             recent_m = q("SELECT * FROM messages WHERE gid=? ORDER BY id DESC LIMIT 15", (gid,))
             if not recent_m:
                 st.caption("Henüz mesaj yok.")
@@ -851,26 +2353,41 @@ if page == "chat":
                     "Mesaj seç",
                     [m["id"] for m in recent_m],
                     format_func=lambda mid: next(
-                        f"{uname(m['uid'])} ({fmt_hm(m['ts'])}): {(m['text'] or '📎 Dosya')[:36]}"
+                        f"{uname(m['uid'])} ({fmt_hm(m['ts'])}): {(m['text'] or '📎 Medya')[:34]}"
                         for m in recent_m if m["id"] == mid
                     ),
                 )
                 sel_obj = next(m for m in recent_m if m["id"] == sel_id)
+                st.caption("Hızlı tepki ekle / kaldır:")
+                rc = st.columns(len(REACTION_EMOJIS))
+                for idx_e, em in enumerate(REACTION_EMOJIS):
+                    if rc[idx_e].button(em, key=f"rx_{sel_id}_{idx_e}", use_container_width=True):
+                        exists = q(
+                            "SELECT 1 FROM message_reactions WHERE mid=? AND uid=? AND emoji=?",
+                            (sel_id, me["id"], em),
+                            one=True,
+                        )
+                        if exists:
+                            q("DELETE FROM message_reactions WHERE mid=? AND uid=? AND emoji=?", (sel_id, me["id"], em), w=True)
+                        else:
+                            q("INSERT OR IGNORE INTO message_reactions(mid,uid,emoji) VALUES(?,?,?)", (sel_id, me["id"], em), w=True)
+                        rr()
                 b_rep, b_del = st.columns(2)
                 if b_rep.button("↩️ Yanıtla", use_container_width=True, type="primary"):
                     st.session_state[f"reply_{gid}"] = sel_id
                     rr()
                 if (sel_obj["uid"] == me["id"] or is_owner) and b_del.button("🗑 Sil", use_container_width=True):
+                    q("DELETE FROM message_reactions WHERE mid=?", (sel_id,), w=True)
                     q("DELETE FROM messages WHERE id=?", (sel_id,), w=True)
                     rr()
-        if t4.button("👥", help="Üye panelini aç/kapat", use_container_width=True, type="primary" if st.session_state["show_members"] else "secondary"):
+
+        if t5.button("👥", help="Üye panelini aç/kapat", use_container_width=True, type="primary" if st.session_state["show_members"] else "secondary"):
             st.session_state["show_members"] = not st.session_state["show_members"]
             rr()
 
     if G["notice"]:
         render_html(f"<div class='notice-bar' style='margin-top:8px;'>📌 <strong>Sabit Duyuru:</strong> {html.escape(G['notice'])}</div>")
 
-    # Canlı Sohbet + Sağda Çevrimiçi Üyeler Paneli
     @st.fragment(run_every=3)
     def live_chat_area(sq_text, show_mem_panel):
         touch_seen(me["id"])
@@ -881,7 +2398,7 @@ if page == "chat":
             col_mem = None
 
         with col_chat:
-            box = st.container(height=515, border=True)
+            box = st.container(height=510, border=True)
             if sq_text.strip():
                 ms = list(reversed(q(
                     "SELECT * FROM messages WHERE gid=? AND text LIKE ? ORDER BY id DESC LIMIT 100",
@@ -897,8 +2414,11 @@ if page == "chat":
                     u_map = {r["id"]: r["name"] for r in q("SELECT id, name FROM users")}
                     f_map = {r["id"]: r for r in q("SELECT * FROM files WHERE gid=?", (gid,))}
                     m_map = {m["id"]: m for m in ms}
+                    r_map = {}
+                    for rx in q("SELECT mid, emoji, COUNT(*) c FROM message_reactions GROUP BY mid, emoji"):
+                        r_map.setdefault(rx["mid"], []).append((rx["emoji"], rx["c"]))
 
-                    parts = ['<div class="chat-canvas">']
+                    parts = ['<div class="chat-canvas" id="ekip-chat-canvas">']
                     last_day = None
                     for m in ms:
                         dl = day_label(m["ts"])
@@ -913,37 +2433,45 @@ if page == "chat":
                         safe_name = html.escape(name)
                         hm = fmt_hm(m["ts"])
 
-                        # Yanıtlanan mesaj (Alıntı)
+                        # Alıntı
                         quote_html = ""
                         if m["reply_to"]:
                             ref = m_map.get(m["reply_to"]) or q("SELECT * FROM messages WHERE id=?", (m["reply_to"],), one=True)
                             if ref:
                                 ref_name = html.escape(u_map.get(ref["uid"], "Kullanıcı"))
-                                ref_txt = html.escape((ref["text"] or "📎 Dosya")[:75])
+                                ref_txt = html.escape((ref["text"] or "📎 Medya")[:75])
                                 quote_html = f'<div class="msg-quote"><strong>{ref_name}</strong><br>{ref_txt}</div>'
                             else:
                                 quote_html = '<div class="msg-quote"><em>Silinmiş mesaj</em></div>'
 
-                        # Ekli görsel veya dosya
+                        # Medya (Görsel / Sesli Mesaj / Dosya)
                         att_html = ""
                         if m["file_id"] and m["file_id"] in f_map:
                             fobj = f_map[m["file_id"]]
                             fpath = UP / fobj["path"]
                             ext = Path(fobj["name"]).suffix.lower()
-                            uri = img_data_uri(fpath, ext)
-                            if uri:
-                                att_html = f'<img src="{uri}" class="chat-img" />'
+                            if ext in IMG_EXTS:
+                                uri = media_data_uri(fpath, IMG_EXTS, 2_500_000)
+                                att_html = f'<img src="{uri}" class="chat-img" />' if uri else f'<div class="chat-file-chip">🖼️ {html.escape(fobj["name"])}</div>'
+                            elif ext in AUDIO_EXTS:
+                                uri = media_data_uri(fpath, AUDIO_EXTS, 3_500_000)
+                                att_html = f'<audio controls class="chat-audio" src="{uri}"></audio>' if uri else f'<div class="chat-file-chip">🎤 {html.escape(fobj["name"])}</div>'
                             else:
                                 att_html = f'<div class="chat-file-chip">📎 {html.escape(fobj["name"])}</div>'
 
                         body_html = f'<div class="msg-body">{format_chat_text(m["text"])}</div>' if m["text"] else ""
+
+                        react_html = ""
+                        if m["id"] in r_map:
+                            chips = "".join(f'<span class="react-chip">{em} {cnt}</span>' for em, cnt in r_map[m["id"]])
+                            react_html = f'<div class="msg-reacts">{chips}</div>'
 
                         if mine:
                             parts.append(
                                 f'<div class="msg-row mine">'
                                 f'<div class="msg-bubble mine">'
                                 f'<div class="msg-author" style="color:#5eead4;">{safe_name} (Sen)</div>'
-                                f'{quote_html}{body_html}{att_html}'
+                                f'{quote_html}{body_html}{att_html}{react_html}'
                                 f'<div class="msg-foot"><span>{hm}</span><span class="ticks">✓✓</span></div>'
                                 f'</div></div>'
                             )
@@ -953,7 +2481,7 @@ if page == "chat":
                                 f'<div class="msg-avatar" style="background:{col};">{init_ch}</div>'
                                 f'<div class="msg-bubble other">'
                                 f'<div class="msg-author" style="color:{col};">{safe_name}</div>'
-                                f'{quote_html}{body_html}{att_html}'
+                                f'{quote_html}{body_html}{att_html}{react_html}'
                                 f'<div class="msg-foot"><span>{hm}</span></div>'
                                 f'</div></div>'
                             )
@@ -962,12 +2490,13 @@ if page == "chat":
 
         if col_mem is not None:
             with col_mem:
-                with st.container(height=515, border=True):
+                with st.container(height=510, border=True):
                     now_ts = time.time()
                     mems = q(
                         "SELECT u.id, u.name, u.last_seen, u.status_text FROM members m JOIN users u ON u.id=m.uid WHERE m.gid=? ORDER BY u.name",
                         (gid,),
                     )
+                    in_vc = {r["uid"]: r["vc_id"] for r in q("SELECT uid, vc_id FROM voice_presence WHERE gid=?", (gid,))}
                     online = [r for r in mems if (now_ts - (r["last_seen"] or 0)) <= 120]
                     offline = [r for r in mems if (now_ts - (r["last_seen"] or 0)) > 120]
 
@@ -976,11 +2505,12 @@ if page == "chat":
                         col = ucolor(r["id"])
                         ich = html.escape(r["name"][0].upper())
                         crown = " 👑" if r["id"] == G["owner"] else ""
-                        st_sub = html.escape(r["status_text"] or "Aktif")
+                        vc_icon = " 🔊" if r["id"] in in_vc else ""
+                        st_sub = html.escape(r["status_text"] or ("Ses kanalında" if r["id"] in in_vc else "Aktif"))
                         m_parts.append(
                             f'<div class="m-row">'
                             f'<div class="avatar-wrap"><div class="avatar-circle" style="background:{col};">{ich}</div><span class="dot-on"></span></div>'
-                            f'<div><div class="m-name">{html.escape(r["name"])}{crown}</div><div class="m-sub">{st_sub}</div></div>'
+                            f'<div><div class="m-name">{html.escape(r["name"])}{crown}{vc_icon}</div><div class="m-sub">{st_sub}</div></div>'
                             f'</div>'
                         )
                     if offline:
@@ -991,7 +2521,7 @@ if page == "chat":
                             crown = " 👑" if r["id"] == G["owner"] else ""
                             ls = f"Son: {fmt_dt(r['last_seen'])}" if r["last_seen"] else "Çevrimdışı"
                             m_parts.append(
-                                f'<div class="m-row" style="opacity:0.6;">'
+                                f'<div class="m-row" style="opacity:0.58;">'
                                 f'<div class="avatar-wrap"><div class="avatar-circle" style="background:{col};">{ich}</div><span class="dot-off"></span></div>'
                                 f'<div><div class="m-name">{html.escape(r["name"])}{crown}</div><div class="m-sub">{ls}</div></div>'
                                 f'</div>'
@@ -1000,7 +2530,6 @@ if page == "chat":
 
     live_chat_area(search_q, st.session_state["show_members"])
 
-    # Aktif Yanıtlama Çubuğu
     rep_id = st.session_state.get(f"reply_{gid}")
     if rep_id:
         ref = q("SELECT * FROM messages WHERE id=?", (rep_id,), one=True)
@@ -1009,7 +2538,7 @@ if page == "chat":
             with rc1:
                 render_html(
                     f"<div class='reply-banner'>↩️ <strong>{html.escape(uname(ref['uid']))}</strong> yanıtlanıyor: "
-                    f"{html.escape((ref['text'] or '📎 Dosya')[:90])}</div>"
+                    f"{html.escape((ref['text'] or '📎 Medya')[:90])}</div>"
                 )
             if rc2.button("✖", key=f"creply_{gid}", use_container_width=True):
                 st.session_state.pop(f"reply_{gid}", None)
@@ -1024,7 +2553,77 @@ if page == "chat":
         rr()
 
 # =====================================================================
-# 2. GÖREVLER (KANBAN)
+# 2. SES KANALI (GERÇEK ZAMANLI WEBRTC + TUŞ ATAMALI BAS-KONUŞ)
+# =====================================================================
+elif page == "voice":
+    vcs = ensure_voice_channels(gid)
+    vc_id = st.session_state.get("active_vc_id") or vcs[0]["id"]
+    vc = next((v for v in vcs if v["id"] == vc_id), vcs[0])
+    st.session_state["active_vc_id"] = vc["id"]
+
+    rhash = make_room_hash(G["code"], vc["id"])
+    my_pid = make_peer_id(rhash, me["id"])
+    q(
+        "INSERT OR REPLACE INTO voice_presence(gid,uid,vc_id,peer_id,joined_at,last_ping) VALUES(?,?,?,?,?,?)",
+        (gid, me["id"], vc["id"], my_pid, time.time(), time.time()),
+        w=True,
+    )
+
+    vh1, vh2 = st.columns([4.2, 1.4], vertical_alignment="center")
+    with vh1:
+        render_html(f"""
+        <div class="channel-bar" style="margin-bottom:0;">
+          <div class="channel-title">
+            <span class="channel-hash">🔊</span>
+            <h2>{html.escape(vc['name'])}</h2>
+            <span class="channel-sub">{html.escape(G['name'])} · Bas-Konuş & HD Ses</span>
+          </div>
+          <span class="pill pill-live">● Canlı Ses Stüdyosu</span>
+        </div>
+        """)
+    with vh2:
+        bc1, bc2 = st.columns(2)
+        if bc1.button("💬 Sohbete Dön", use_container_width=True):
+            st.session_state["page"] = "chat"
+            rr()
+        if bc2.button("🚪 Odadan Çık", use_container_width=True):
+            q("DELETE FROM voice_presence WHERE gid=? AND uid=?", (gid, me["id"]), w=True)
+            st.session_state["page"] = "chat"
+            rr()
+
+    # Tüm grup üyelerinin deterministik Peer ID'leri (sonradan girenler de anında birbirini bulur)
+    all_mems = q("SELECT u.id, u.name FROM members m JOIN users u ON u.id=m.uid WHERE m.gid=?", (gid,))
+    all_member_peers = [
+        {"uid": r["id"], "name": r["name"], "color": ucolor(r["id"]), "peerId": make_peer_id(rhash, r["id"])}
+        for r in all_mems
+    ]
+
+    voice_cfg = {
+        "roomHash": rhash,
+        "channelName": vc["name"],
+        "groupName": G["name"],
+        "myUid": me["id"],
+        "myName": me["name"],
+        "myColor": ucolor(me["id"]),
+        "myPeerId": my_pid,
+        "allMemberPeers": all_member_peers,
+    }
+
+    components.html(build_voice_studio_html(voice_cfg), height=715, scrolling=True)
+
+    # Kurucu için ses kanalı yönetimi (varsayılan ilk kanal hariç silebilir)
+    if is_owner and len(vcs) > 1:
+        with st.expander("⚙️ Bu Ses Kanalını Yönet"):
+            st.caption(f"Kanal: **{vc['name']}**")
+            if st.button("🗑 Bu Ses Kanalını Sil", key=f"del_vc_{vc['id']}"):
+                q("DELETE FROM voice_presence WHERE vc_id=?", (vc["id"],), w=True)
+                q("DELETE FROM voice_channels WHERE id=?", (vc["id"],), w=True)
+                st.session_state["page"] = "chat"
+                st.session_state.pop("active_vc_id", None)
+                rr()
+
+# =====================================================================
+# 3. GÖREVLER (KANBAN)
 # =====================================================================
 elif page == "tasks":
     render_html(f"""
@@ -1102,7 +2701,7 @@ elif page == "tasks":
                         rr()
 
 # =====================================================================
-# 3. ANKETLER
+# 4. ANKETLER
 # =====================================================================
 elif page == "polls":
     render_html(f"""
@@ -1156,7 +2755,7 @@ elif page == "polls":
             st.caption(f"Toplam oy: {total_v}")
 
 # =====================================================================
-# 4. NOTLAR
+# 5. NOTLAR
 # =====================================================================
 elif page == "notes":
     render_html(f"""
@@ -1212,7 +2811,7 @@ elif page == "notes":
             st.caption(f"Son düzenleyen: {uname(n['uid'])} · {fmt_dt(n['ts'])}")
 
 # =====================================================================
-# 5. DOSYALAR
+# 6. DOSYALAR
 # =====================================================================
 elif page == "files":
     render_html(f"""
@@ -1238,7 +2837,7 @@ elif page == "files":
         p = UP / f["path"]
         ext = Path(f["name"]).suffix.lower()
         with st.container(border=True):
-            c = st.columns([4.5, 1.5, 1, 1])
+            c = st.columns([4.5, 1.5, 1, 1], vertical_alignment="center")
             c[0].markdown(f"📄 **{f['name']}**  \n`{uname(f['uid'])}` · {fmt_dt(f['ts'])}")
             sz = f"{f['size'] / 1048576:.1f} MB" if f["size"] > 1048576 else f"{max(1, f['size'] // 1024)} KB"
             c[1].caption(sz)
@@ -1250,14 +2849,16 @@ elif page == "files":
                 rr()
             if p.exists() and ext in IMG_EXTS:
                 st.image(str(p), width=320)
+            elif p.exists() and ext in AUDIO_EXTS:
+                st.audio(p.read_bytes())
 
 # =====================================================================
-# 6. ÜYELER & DAVET
+# 7. ÜYELER, DAVET & AYARLAR
 # =====================================================================
 elif page == "members":
     render_html(f"""
     <div class="channel-bar">
-      <div class="channel-title"><span class="channel-hash">#</span><h2>üyeler-ve-davet</h2><span class="channel-sub">{html.escape(G['name'])}</span></div>
+      <div class="channel-title"><span class="channel-hash">⚙️</span><h2>üyeler-ve-davet</h2><span class="channel-sub">{html.escape(G['name'])}</span></div>
       <span class="pill">👥 {cnt_mem} Üye</span>
     </div>
     """)
@@ -1265,7 +2866,7 @@ elif page == "members":
         st.markdown("#### 🔗 Arkadaşlarını Davet Et")
         st.caption("Sağ üstteki kopyala simgesine basıp linki direkt WhatsApp veya Discord'dan atabilirsin:")
         st.code(invite_link(G["code"]), language=None)
-        ci1, ci2 = st.columns([4, 1.5])
+        ci1, ci2 = st.columns([4, 1.5], vertical_alignment="center")
         ci1.caption(f"Alternatif grup kodu: **{G['code']}**")
         if is_owner and ci2.button("🔄 Kodu Yenile", use_container_width=True):
             q("UPDATE groups SET code=? WHERE id=?", (secrets.token_hex(3).upper(), gid), w=True)
@@ -1289,7 +2890,7 @@ elif page == "members":
         dot_cls = "dot-on" if is_on else "dot-off"
         seen_txt = "Çevrimiçi" if is_on else (f"Son görülme: {fmt_dt(r['last_seen'])}" if r["last_seen"] else "Çevrimdışı")
         with st.container(border=True):
-            c1, c2 = st.columns([6, 1.2])
+            c1, c2 = st.columns([6, 1.2], vertical_alignment="center")
             role_tag = "👑 Kurucu" if r["id"] == G["owner"] else "Üye"
             col = ucolor(r["id"])
             init_ch = html.escape(r["name"][0].upper())
@@ -1301,6 +2902,7 @@ elif page == "members":
                     f"<div style='font-size:0.76rem; color:#94a3b8;'>{seen_txt} · {contrib} katkı</div></div></div>"
                 )
             if is_owner and r["id"] != me["id"] and c2.button("Çıkar", key=f"kick_{r['id']}", use_container_width=True):
+                q("DELETE FROM voice_presence WHERE gid=? AND uid=?", (gid, r["id"]), w=True)
                 q("DELETE FROM members WHERE gid=? AND uid=?", (gid, r["id"]), w=True)
                 rr()
 
@@ -1315,22 +2917,34 @@ elif page == "members":
                         q("UPDATE groups SET name=?, notice=? WHERE id=?", (new_name.strip(), new_notice.strip(), gid), w=True)
                         st.toast("Ayarlar kaydedildi!")
                         rr()
+
+            if DB.exists():
+                st.download_button(
+                    "💾 Veritabanı Yedeğini İndir (.db)",
+                    data=DB.read_bytes(),
+                    file_name=f"ekip-yedek-{today_tr().isoformat()}.db",
+                    mime="application/octet-stream",
+                )
+
             st.divider()
             with st.expander("⚠️ Tehlikeli Bölge: Grubu Sil"):
-                st.warning("Bu işlem grubu ve içindeki tüm sohbet, görev, not ve dosyaları kalıcı olarak siler.")
+                st.warning("Bu işlem grubu ve içindeki tüm sohbet, ses kanalı, görev, not ve dosyaları kalıcı olarak siler.")
                 if st.button("Grubu Kalıcı Olarak Sil", type="primary"):
                     for f in q("SELECT path FROM files WHERE gid=?", (gid,)):
                         (UP / f["path"]).unlink(missing_ok=True)
+                    for mrow in q("SELECT id FROM messages WHERE gid=?", (gid,)):
+                        q("DELETE FROM message_reactions WHERE mid=?", (mrow["id"],), w=True)
                     for pid_row in q("SELECT id FROM polls WHERE gid=?", (gid,)):
                         q("DELETE FROM poll_votes WHERE pid=?", (pid_row["id"],), w=True)
                         q("DELETE FROM poll_options WHERE pid=?", (pid_row["id"],), w=True)
-                    for tbl in ("polls", "files", "notes", "tasks", "messages", "members"):
+                    for tbl in ("voice_presence", "voice_channels", "polls", "files", "notes", "tasks", "messages", "members"):
                         q(f"DELETE FROM {tbl} WHERE gid=?", (gid,), w=True)
                     q("DELETE FROM groups WHERE id=?", (gid,), w=True)
                     st.query_params.pop("g", None)
                     rr()
         else:
             if st.button("🚪 Gruptan Ayrıl"):
+                q("DELETE FROM voice_presence WHERE gid=? AND uid=?", (gid, me["id"]), w=True)
                 q("DELETE FROM members WHERE gid=? AND uid=?", (gid, me["id"]), w=True)
                 st.query_params.pop("g", None)
                 rr()
