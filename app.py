@@ -1,12 +1,6 @@
-"""Ekip Çalışma Alanı v7.0 - Discord/WhatsApp Web Arayüzü, WebRTC Ses Kanalları (PTT + Dinleyici Modu),
-TR Saati (UTC+3), Emoji Tepkileri, Sesli Mesaj, Görev Panosu, Anketler, Notlar ve Dosyalar.
-
-v7.0 değişiklikleri (v6.1'e göre):
-  * Güvenlik: DB indirme sadece ADMIN_USERS; session token hash'li; brute-force limiti; güçlü grup kodu;
-    ses stüdyosunda uzaktan gelen veriye güvenme (XSS) + sadece üye peer'lar; yükleme limit/kota; markdown enjeksiyonu kapatıldı.
-  * Ses: setInterval döngü, glare çözümü (küçük ID arar) + periyodik keşif, TURN desteği, slider sıfırlanma düzeltmesi,
-    unavailable-id yeniden deneme, presence UPSERT + ping + kısa TTL.
-  * Performans: medya base64 önbelleği, kapsamlı sorgular, indexler, touch_seen throttle, otomatik aşağı kaydırma.
+"""Ekip Çalışma Alanı v7.5 - Discord/WhatsApp Web Arayüzü, WebRTC Ses Kanalları (PTT + Dinleyici Modu),
+TR Saati (UTC+3), Emoji Tepkileri, Sesli Mesaj, Görev Panosu, Anketler, Notlar, Dosyalar,
+Çoklu Tema Desteği ve İlk Kullanıcı Karşılama / Rehber Sistemi.
 
 Ortam değişkenleri: DATA_DIR, ADMIN_USERS (virgülle kullanıcı adları), TURN_URL / TURN_USER / TURN_PASS,
                     MAX_UPLOAD_MB (varsayılan 25), GROUP_QUOTA_MB (varsayılan 500).
@@ -50,6 +44,101 @@ PBKDF2_ITERS = 600_000
 VOICE_TTL = 90  # saniye: ping gelmeyen ses üyeleri listeden düşer
 BLOCKED_EXTS = {".exe", ".bat", ".cmd", ".msi", ".scr", ".com", ".vbs", ".ps1", ".html", ".htm", ".svg"}
 
+GROUP_ICONS = ["⚡", "🚀", "🎮", "💻", "🎯", "🔥", "🛡️", "🎨", "📚", "🏆"]
+
+THEMES = {
+    "aurora": {
+        "label": "🌌 Aurora Gece (Varsayılan)",
+        "bg_grad": "linear-gradient(125deg, #080b11 0%, #0f1629 25%, #0a1b23 52%, #16112a 78%, #080b11 100%)",
+        "sidebar": "rgba(15, 17, 24, 0.96)",
+        "surface": "rgba(22, 25, 35, 0.86)",
+        "card": "rgba(28, 32, 45, 0.90)",
+        "hover": "rgba(45, 52, 72, 0.78)",
+        "accent": "#5865f2",
+        "accent_hover": "#4752c4",
+        "accent_rgb": "88, 101, 242",
+        "pill_text": "#c7d2fe",
+        "wp_mine": "#0b4f4a",
+        "wp_mine_border": "#127068",
+        "wp_other": "#1e2330",
+    },
+    "emerald": {
+        "label": "🌲 Zümrüt Orman",
+        "bg_grad": "linear-gradient(125deg, #060d0a 0%, #0b1f17 28%, #091a1d 55%, #0f2419 80%, #060d0a 100%)",
+        "sidebar": "rgba(11, 20, 16, 0.96)",
+        "surface": "rgba(17, 30, 24, 0.86)",
+        "card": "rgba(22, 38, 31, 0.90)",
+        "hover": "rgba(34, 58, 47, 0.78)",
+        "accent": "#10b981",
+        "accent_hover": "#059669",
+        "accent_rgb": "16, 185, 129",
+        "pill_text": "#a7f3d0",
+        "wp_mine": "#0d4a3a",
+        "wp_mine_border": "#15735a",
+        "wp_other": "#162620",
+    },
+    "sunset": {
+        "label": "🌅 Cyber Gün Batımı",
+        "bg_grad": "linear-gradient(125deg, #0e0812 0%, #221029 28%, #26121d 55%, #190e26 80%, #0e0812 100%)",
+        "sidebar": "rgba(20, 13, 24, 0.96)",
+        "surface": "rgba(31, 20, 36, 0.86)",
+        "card": "rgba(41, 26, 47, 0.90)",
+        "hover": "rgba(64, 40, 72, 0.78)",
+        "accent": "#f97316",
+        "accent_hover": "#ea580c",
+        "accent_rgb": "249, 115, 22",
+        "pill_text": "#fed7aa",
+        "wp_mine": "#59253a",
+        "wp_mine_border": "#833454",
+        "wp_other": "#27192e",
+    },
+    "ocean": {
+        "label": "🌊 Derin Okyanus",
+        "bg_grad": "linear-gradient(125deg, #050a12 0%, #0a192f 28%, #072233 55%, #0c1d36 80%, #050a12 100%)",
+        "sidebar": "rgba(10, 18, 30, 0.96)",
+        "surface": "rgba(15, 28, 46, 0.86)",
+        "card": "rgba(20, 36, 58, 0.90)",
+        "hover": "rgba(32, 56, 88, 0.78)",
+        "accent": "#0ea5e9",
+        "accent_hover": "#0284c7",
+        "accent_rgb": "14, 165, 233",
+        "pill_text": "#bae6fd",
+        "wp_mine": "#0c4a6e",
+        "wp_mine_border": "#0369a1",
+        "wp_other": "#15253b",
+    },
+    "amber": {
+        "label": "☕ Sıcak Kehribar",
+        "bg_grad": "linear-gradient(125deg, #0d0a08 0%, #1f1710 28%, #241911 55%, #1a130d 80%, #0d0a08 100%)",
+        "sidebar": "rgba(20, 16, 12, 0.96)",
+        "surface": "rgba(30, 24, 18, 0.86)",
+        "card": "rgba(40, 32, 24, 0.90)",
+        "hover": "rgba(62, 49, 37, 0.78)",
+        "accent": "#eab308",
+        "accent_hover": "#ca8a04",
+        "accent_rgb": "234, 179, 8",
+        "pill_text": "#fef08a",
+        "wp_mine": "#4a3712",
+        "wp_mine_border": "#71531a",
+        "wp_other": "#261f18",
+    },
+    "sakura": {
+        "label": "🌸 Sakura Gece",
+        "bg_grad": "linear-gradient(125deg, #10080d 0%, #24101c 28%, #1d1126 55%, #261220 80%, #10080d 100%)",
+        "sidebar": "rgba(22, 13, 19, 0.96)",
+        "surface": "rgba(34, 20, 29, 0.86)",
+        "card": "rgba(44, 26, 38, 0.90)",
+        "hover": "rgba(68, 40, 58, 0.78)",
+        "accent": "#ec4899",
+        "accent_hover": "#db2777",
+        "accent_rgb": "236, 72, 153",
+        "pill_text": "#fbcfe8",
+        "wp_mine": "#571b3c",
+        "wp_mine_border": "#832759",
+        "wp_other": "#291823",
+    },
+}
+
 st.set_page_config(
     page_title="Ekip Alanı",
     page_icon="⚡",
@@ -64,275 +153,310 @@ def render_html(markup: str):
     st.markdown(clean, unsafe_allow_html=True)
 
 
-# =====================================================================
-# PROFESYONEL CSS (Üst Bar Çakışması Yok + Hareketli Koyu Aurora)
-# =====================================================================
-render_html("""
-<style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+def inject_theme_css(theme_key: str):
+    t = THEMES.get(theme_key, THEMES["aurora"])
+    rgb = t["accent_rgb"]
+    render_html(f"""
+    <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
-:root {
-  --bg-sidebar: rgba(15, 17, 24, 0.96);
-  --bg-surface: rgba(22, 25, 35, 0.86);
-  --bg-card: rgba(28, 32, 45, 0.90);
-  --bg-hover: rgba(45, 52, 72, 0.78);
-  --border: rgba(255, 255, 255, 0.08);
-  --border-strong: rgba(255, 255, 255, 0.14);
-  --text-main: #f1f5f9;
-  --text-muted: #94a3b8;
-  --accent: #5865f2;
-  --accent-hover: #4752c4;
-  --wp-mine: #0b4f4a;
-  --wp-mine-border: #127068;
-  --wp-other: #1e2330;
-  --green: #22c55e;
-  --red: #ef4444;
-}
+    :root {{
+      --bg-sidebar: {t['sidebar']};
+      --bg-surface: {t['surface']};
+      --bg-card: {t['card']};
+      --bg-hover: {t['hover']};
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.14);
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --accent: {t['accent']};
+      --accent-hover: {t['accent_hover']};
+      --accent-soft: rgba({rgb}, 0.20);
+      --accent-border: rgba({rgb}, 0.42);
+      --pill-text: {t['pill_text']};
+      --wp-mine: {t['wp_mine']};
+      --wp-mine-border: {t['wp_mine_border']};
+      --wp-other: {t['wp_other']};
+      --green: #22c55e;
+      --red: #ef4444;
+    }}
 
-@keyframes auroraFlow {
-  0%   { background-position: 0% 50%; }
-  50%  { background-position: 100% 50%; }
-  100% { background-position: 0% 50%; }
-}
+    @keyframes auroraFlow {{
+      0%   {{ background-position: 0% 50%; }}
+      50%  {{ background-position: 100% 50%; }}
+      100% {{ background-position: 0% 50%; }}
+    }}
 
-html, body, [class*="css"] {
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
-  color: var(--text-main);
-}
+    html, body, [class*="css"] {{
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif !important;
+      color: var(--text-main);
+    }}
 
-.stApp, [data-testid="stAppViewContainer"] {
-  background: linear-gradient(125deg, #080b11 0%, #0f1629 25%, #0a1b23 52%, #16112a 78%, #080b11 100%) !important;
-  background-size: 320% 320% !important;
-  animation: auroraFlow 24s ease-in-out infinite !important;
-  color: var(--text-main) !important;
-}
-@media (prefers-reduced-motion: reduce) {
-  .stApp, [data-testid="stAppViewContainer"] { animation: none !important; }
-}
+    .stApp, [data-testid="stAppViewContainer"] {{
+      background: {t['bg_grad']} !important;
+      background-size: 320% 320% !important;
+      animation: auroraFlow 24s ease-in-out infinite !important;
+      color: var(--text-main) !important;
+    }}
+    @media (prefers-reduced-motion: reduce) {{
+      .stApp, [data-testid="stAppViewContainer"] {{ animation: none !important; }}
+    }}
 
-/* --- STREAMLIT ÜST BAR ÇAKIŞMA ÇÖZÜMÜ --- */
-[data-testid="stDecoration"] { display: none !important; }
-footer, #MainMenu, [data-testid="stDeployButton"], .stDeployButton { display: none !important; visibility: hidden !important; }
-[data-testid="stHeader"] {
-  background: rgba(9, 12, 18, 0.72) !important;
-  backdrop-filter: blur(12px) !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
-  height: 3.1rem !important;
-  z-index: 999 !important;
-}
-[data-testid="stToolbar"] { top: 0.35rem !important; right: 0.75rem !important; }
-.block-container {
-  padding-top: 4.15rem !important;
-  padding-bottom: 2rem !important;
-  padding-left: 1.4rem !important;
-  padding-right: 1.4rem !important;
-  max-width: 1420px !important;
-}
+    /* --- STREAMLIT ÜST BAR ÇAKIŞMA ÇÖZÜMÜ --- */
+    [data-testid="stDecoration"] {{ display: none !important; }}
+    footer, #MainMenu, [data-testid="stDeployButton"], .stDeployButton {{ display: none !important; visibility: hidden !important; }}
+    [data-testid="stHeader"] {{
+      background: rgba(9, 12, 18, 0.72) !important;
+      backdrop-filter: blur(12px) !important;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
+      height: 3.1rem !important;
+      z-index: 999 !important;
+    }}
+    [data-testid="stToolbar"] {{ top: 0.35rem !important; right: 0.75rem !important; }}
+    .block-container {{
+      padding-top: 4.15rem !important;
+      padding-bottom: 2rem !important;
+      padding-left: 1.4rem !important;
+      padding-right: 1.4rem !important;
+      max-width: 1420px !important;
+    }}
 
-/* --- DISCORD TARZI SOL MENÜ --- */
-[data-testid="stSidebar"] {
-  background: var(--bg-sidebar) !important;
-  backdrop-filter: blur(18px);
-  border-right: 1px solid var(--border) !important;
-}
-[data-testid="stSidebar"] > div:first-child { padding-top: 0.4rem !important; }
-[data-testid="stSidebar"] * { color: var(--text-main); }
-[data-testid="stSidebar"] .stButton > button {
-  justify-content: flex-start !important;
-  padding: 0.44rem 0.78rem !important;
-  background: transparent !important;
-  border: 1px solid transparent !important;
-  color: #cbd5e1 !important;
-  font-size: 0.88rem !important;
-  font-weight: 500 !important;
-  border-radius: 8px !important;
-  min-height: 2.15rem !important;
-}
-[data-testid="stSidebar"] .stButton > button:hover { background: rgba(255, 255, 255, 0.06) !important; color: #ffffff !important; }
-[data-testid="stSidebar"] .stButton > button[kind="primary"] {
-  background: rgba(88, 101, 242, 0.22) !important;
-  border-left: 3px solid var(--accent) !important;
-  color: #ffffff !important;
-  font-weight: 600 !important;
-}
+    /* --- DISCORD TARZI SOL MENÜ --- */
+    [data-testid="stSidebar"] {{
+      background: var(--bg-sidebar) !important;
+      backdrop-filter: blur(18px);
+      border-right: 1px solid var(--border) !important;
+    }}
+    [data-testid="stSidebar"] > div:first-child {{ padding-top: 0.4rem !important; }}
+    [data-testid="stSidebar"] * {{ color: var(--text-main); }}
+    [data-testid="stSidebar"] .stButton > button {{
+      justify-content: flex-start !important;
+      padding: 0.44rem 0.78rem !important;
+      background: transparent !important;
+      border: 1px solid transparent !important;
+      color: #cbd5e1 !important;
+      font-size: 0.88rem !important;
+      font-weight: 500 !important;
+      border-radius: 8px !important;
+      min-height: 2.15rem !important;
+    }}
+    [data-testid="stSidebar"] .stButton > button:hover {{ background: rgba(255, 255, 255, 0.06) !important; color: #ffffff !important; }}
+    [data-testid="stSidebar"] .stButton > button[kind="primary"] {{
+      background: var(--accent-soft) !important;
+      border-left: 3px solid var(--accent) !important;
+      color: #ffffff !important;
+      font-weight: 600 !important;
+    }}
 
-/* --- INPUT & SELECT --- */
-input, textarea, [data-baseweb="input"] input, [data-baseweb="textarea"] textarea, [data-baseweb="select"] > div {
-  background-color: rgba(14, 17, 25, 0.92) !important;
-  color: var(--text-main) !important;
-  border-color: var(--border-strong) !important;
-  border-radius: 10px !important;
-}
-input::placeholder, textarea::placeholder { color: #64748b !important; }
-label, .stTextInput label, .stSelectbox label, .stTextArea label, .stDateInput label {
-  color: var(--text-muted) !important;
-  font-size: 0.81rem !important;
-}
+    /* --- INPUT & SELECT --- */
+    input, textarea, [data-baseweb="input"] input, [data-baseweb="textarea"] textarea, [data-baseweb="select"] > div {{
+      background-color: rgba(14, 17, 25, 0.92) !important;
+      color: var(--text-main) !important;
+      border-color: var(--border-strong) !important;
+      border-radius: 10px !important;
+    }}
+    input::placeholder, textarea::placeholder {{ color: #64748b !important; }}
+    label, .stTextInput label, .stSelectbox label, .stTextArea label, .stDateInput label {{
+      color: var(--text-muted) !important;
+      font-size: 0.81rem !important;
+    }}
 
-/* --- BUTONLAR --- */
-.stButton > button, .stDownloadButton > button, .stFormSubmitButton > button, [data-testid="stPopover"] > button {
-  border-radius: 9px !important;
-  font-weight: 500 !important;
-  border: 1px solid var(--border-strong) !important;
-  background-color: var(--bg-card) !important;
-  color: var(--text-main) !important;
-  transition: all 0.15s ease !important;
-}
-.stButton > button:hover, .stDownloadButton > button:hover, .stFormSubmitButton > button:hover, [data-testid="stPopover"] > button:hover {
-  background-color: var(--bg-hover) !important;
-  border-color: rgba(255, 255, 255, 0.24) !important;
-}
-.stButton > button[kind="primary"], .stFormSubmitButton > button[kind="primary"] {
-  background-color: var(--accent) !important;
-  border-color: var(--accent) !important;
-  color: #ffffff !important;
-}
-.stButton > button[kind="primary"]:hover, .stFormSubmitButton > button[kind="primary"]:hover { background-color: var(--accent-hover) !important; }
+    /* --- BUTONLAR --- */
+    .stButton > button, .stDownloadButton > button, .stFormSubmitButton > button, [data-testid="stPopover"] > button {{
+      border-radius: 9px !important;
+      font-weight: 500 !important;
+      border: 1px solid var(--border-strong) !important;
+      background-color: var(--bg-card) !important;
+      color: var(--text-main) !important;
+      transition: all 0.15s ease !important;
+    }}
+    .stButton > button:hover, .stDownloadButton > button:hover, .stFormSubmitButton > button:hover, [data-testid="stPopover"] > button:hover {{
+      background-color: var(--bg-hover) !important;
+      border-color: rgba(255, 255, 255, 0.24) !important;
+    }}
+    .stButton > button[kind="primary"], .stFormSubmitButton > button[kind="primary"] {{
+      background-color: var(--accent) !important;
+      border-color: var(--accent) !important;
+      color: #ffffff !important;
+    }}
+    .stButton > button[kind="primary"]:hover, .stFormSubmitButton > button[kind="primary"]:hover {{ background-color: var(--accent-hover) !important; }}
 
-/* --- KARTLAR & KONTEYNERLER --- */
-[data-testid="stVerticalBlockBorderWrapper"] {
-  background: var(--bg-surface) !important;
-  backdrop-filter: blur(12px);
-  border: 1px solid var(--border) !important;
-  border-radius: 14px !important;
-}
-[data-testid="stExpander"] { background: var(--bg-card) !important; border: 1px solid var(--border) !important; border-radius: 10px !important; }
+    /* --- KARTLAR & KONTEYNERLER --- */
+    [data-testid="stVerticalBlockBorderWrapper"] {{
+      background: var(--bg-surface) !important;
+      backdrop-filter: blur(12px);
+      border: 1px solid var(--border) !important;
+      border-radius: 14px !important;
+    }}
+    [data-testid="stExpander"] {{ background: var(--bg-card) !important; border: 1px solid var(--border) !important; border-radius: 10px !important; }}
 
-/* --- ALT CHAT INPUT --- */
-[data-testid="stBottom"], [data-testid="stBottom"] > div { background: transparent !important; }
-[data-testid="stChatInput"] {
-  background: rgba(20, 24, 34, 0.96) !important;
-  backdrop-filter: blur(16px);
-  border: 1px solid var(--border-strong) !important;
-  border-radius: 14px !important;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.4);
-}
-[data-testid="stChatInput"] textarea { color: var(--text-main) !important; }
+    /* --- ALT CHAT INPUT --- */
+    [data-testid="stBottom"], [data-testid="stBottom"] > div {{ background: transparent !important; }}
+    [data-testid="stChatInput"] {{
+      background: rgba(20, 24, 34, 0.96) !important;
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--border-strong) !important;
+      border-radius: 14px !important;
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.4);
+    }}
+    [data-testid="stChatInput"] textarea {{ color: var(--text-main) !important; }}
 
-/* --- ÜST KANAL BAŞLIĞI --- */
-.channel-bar {
-  display: flex; justify-content: space-between; align-items: center;
-  padding: 11px 16px; background: var(--bg-surface); backdrop-filter: blur(14px);
-  border: 1px solid var(--border); border-radius: 12px; margin-bottom: 10px;
-}
-.channel-title { display: flex; align-items: center; gap: 9px; min-width: 0; }
-.channel-hash { color: #64748b; font-size: 1.25rem; font-weight: 700; }
-.channel-bar h2 { margin: 0; font-size: 1.06rem; font-weight: 700; color: var(--text-main); white-space: nowrap; }
-.channel-sub {
-  font-size: 0.79rem; color: var(--text-muted); margin-left: 6px; padding-left: 10px;
-  border-left: 1px solid var(--border-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.pill {
-  display: inline-flex; align-items: center; gap: 5px;
-  background: rgba(88, 101, 242, 0.16); color: #c7d2fe; border: 1px solid rgba(88, 101, 242, 0.35);
-  padding: 3px 10px; border-radius: 999px; font-size: 0.76rem; font-weight: 600; white-space: nowrap;
-}
-.pill-live { background: rgba(34, 197, 94, 0.16); color: #86efac; border-color: rgba(34, 197, 94, 0.36); }
+    /* --- ÜST KANAL BAŞLIĞI --- */
+    .channel-bar {{
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 11px 16px; background: var(--bg-surface); backdrop-filter: blur(14px);
+      border: 1px solid var(--border); border-radius: 12px; margin-bottom: 10px;
+    }}
+    .channel-title {{ display: flex; align-items: center; gap: 9px; min-width: 0; }}
+    .channel-hash {{ color: var(--accent); font-size: 1.25rem; font-weight: 700; }}
+    .channel-bar h2 {{ margin: 0; font-size: 1.06rem; font-weight: 700; color: var(--text-main); white-space: nowrap; }}
+    .channel-sub {{
+      font-size: 0.79rem; color: var(--text-muted); margin-left: 6px; padding-left: 10px;
+      border-left: 1px solid var(--border-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }}
+    .pill {{
+      display: inline-flex; align-items: center; gap: 5px;
+      background: var(--accent-soft); color: var(--pill-text); border: 1px solid var(--accent-border);
+      padding: 3px 10px; border-radius: 999px; font-size: 0.76rem; font-weight: 600; white-space: nowrap;
+    }}
+    .pill-live {{ background: rgba(34, 197, 94, 0.16); color: #86efac; border-color: rgba(34, 197, 94, 0.36); }}
 
-/* --- DUYURU & YANITLAMA --- */
-.notice-bar {
-  background: rgba(245, 158, 11, 0.11); border: 1px solid rgba(245, 158, 11, 0.28);
-  color: #fde68a; padding: 8px 14px; border-radius: 10px; font-size: 0.84rem; margin-bottom: 10px;
-}
-.reply-banner {
-  background: rgba(88, 101, 242, 0.14); border-left: 3px solid var(--accent);
-  padding: 8px 12px; border-radius: 8px; font-size: 0.82rem; color: #e2e8f0;
-}
+    /* --- KARŞILAMA & REHBER KARTLARI --- */
+    .hero-box {{
+      background: linear-gradient(135deg, var(--accent-soft) 0%, var(--bg-surface) 70%);
+      border: 1px solid var(--accent-border); border-radius: 18px; padding: 24px 26px; margin-bottom: 16px;
+    }}
+    .hero-badge {{
+      display: inline-flex; align-items: center; gap: 6px; font-size: 0.75rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.06em; color: var(--pill-text);
+      background: var(--accent-soft); border: 1px solid var(--accent-border);
+      padding: 4px 11px; border-radius: 999px; margin-bottom: 10px;
+    }}
+    .hero-title {{ font-size: 1.55rem; font-weight: 800; color: #f8fafc; margin: 0 0 6px; line-height: 1.25; }}
+    .hero-desc {{ font-size: 0.93rem; color: #cbd5e1; margin: 0; line-height: 1.55; max-width: 780px; }}
+    .step-grid {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; }}
+    .step-card {{
+      background: var(--bg-surface); border: 1px solid var(--border); border-radius: 14px; padding: 15px 16px;
+    }}
+    .step-num {{
+      width: 26px; height: 26px; border-radius: 8px; background: var(--accent); color: #fff;
+      font-weight: 800; font-size: 0.82rem; display: inline-flex; align-items: center; justify-content: center;
+      margin-bottom: 8px;
+    }}
+    .step-title {{ font-size: 0.94rem; font-weight: 700; color: #f8fafc; margin-bottom: 4px; }}
+    .step-text {{ font-size: 0.81rem; color: var(--text-muted); line-height: 1.48; }}
+    .feat-grid {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px; }}
+    .feat-card {{
+      background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 13px 14px;
+    }}
+    .feat-head {{ font-size: 0.88rem; font-weight: 700; color: #f1f5f9; margin-bottom: 4px; }}
+    .feat-body {{ font-size: 0.79rem; color: var(--text-muted); line-height: 1.45; }}
 
-/* --- SIDEBAR KANAL BAŞLIKLARI & SES ÜYELERİ --- */
-.sb-cat { font-size: 0.69rem; color: #64748b; font-weight: 700; margin: 13px 0 5px; letter-spacing: 0.08em; text-transform: uppercase; }
-.vc-occ-list {
-  margin: -4px 0 6px 14px; padding-left: 10px; border-left: 2px solid rgba(34, 197, 94, 0.32);
-  display: flex; flex-direction: column; gap: 4px;
-}
-.vc-occ-item { display: flex; align-items: center; gap: 7px; font-size: 0.77rem; color: #cbd5e1; }
-.vc-occ-dot { width: 7px; height: 7px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 6px #22c55e; flex-shrink: 0; }
+    /* --- DUYURU & YANITLAMA --- */
+    .notice-bar {{
+      background: rgba(245, 158, 11, 0.11); border: 1px solid rgba(245, 158, 11, 0.28);
+      color: #fde68a; padding: 8px 14px; border-radius: 10px; font-size: 0.84rem; margin-bottom: 10px;
+    }}
+    .reply-banner {{
+      background: var(--accent-soft); border-left: 3px solid var(--accent);
+      padding: 8px 12px; border-radius: 8px; font-size: 0.82rem; color: #e2e8f0;
+    }}
 
-/* --- ALT KULLANICI KARTI --- */
-.user-panel {
-  display: flex; align-items: center; gap: 10px; padding: 9px 10px;
-  background: rgba(10, 12, 18, 0.88); border: 1px solid var(--border); border-radius: 11px; margin: 6px 0 8px;
-}
-.avatar-wrap { position: relative; width: 34px; height: 34px; flex-shrink: 0; }
-.avatar-circle {
-  width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-  font-weight: 700; font-size: 0.85rem; color: #090c12;
-}
-.dot-on, .dot-off { position: absolute; bottom: -1px; right: -1px; width: 11px; height: 11px; border-radius: 50%; border: 2px solid #0f1118; }
-.dot-on  { background: #22c55e; }
-.dot-off { background: #64748b; }
+    /* --- SIDEBAR KANAL BAŞLIKLARI & SES ÜYELERİ --- */
+    .sb-cat {{ font-size: 0.69rem; color: #64748b; font-weight: 700; margin: 13px 0 5px; letter-spacing: 0.08em; text-transform: uppercase; }}
+    .vc-occ-list {{
+      margin: -4px 0 6px 14px; padding-left: 10px; border-left: 2px solid rgba(34, 197, 94, 0.32);
+      display: flex; flex-direction: column; gap: 4px;
+    }}
+    .vc-occ-item {{ display: flex; align-items: center; gap: 7px; font-size: 0.77rem; color: #cbd5e1; }}
+    .vc-occ-dot {{ width: 7px; height: 7px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 6px #22c55e; flex-shrink: 0; }}
 
-/* --- WHATSAPP WEB + DISCORD SOHBET ALANI --- */
-.chat-canvas {
-  display: flex; flex-direction: column; gap: 8px; padding: 10px 6px;
-  background-image: radial-gradient(rgba(255, 255, 255, 0.042) 1px, transparent 1px);
-  background-size: 22px 22px; border-radius: 10px; min-height: 440px;
-}
-.date-sep { display: flex; justify-content: center; margin: 8px 0; }
-.date-sep span {
-  background: rgba(14, 18, 28, 0.92); border: 1px solid var(--border); color: #94a3b8;
-  font-size: 0.72rem; font-weight: 600; padding: 3px 12px; border-radius: 999px;
-}
-.msg-row { display: flex; align-items: flex-end; gap: 8px; width: 100%; }
-.msg-row.mine  { justify-content: flex-end; }
-.msg-row.other { justify-content: flex-start; }
-.msg-avatar {
-  width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
-  font-weight: 700; font-size: 0.8rem; color: #090c12; flex-shrink: 0; margin-bottom: 2px;
-}
-.msg-bubble {
-  max-width: 74%; min-width: 140px; padding: 8px 12px 6px 12px; border-radius: 14px;
-  word-wrap: break-word; overflow-wrap: break-word; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.24);
-}
-.msg-bubble.mine { background: var(--wp-mine); border: 1px solid var(--wp-mine-border); border-bottom-right-radius: 3px; }
-.msg-bubble.other { background: var(--wp-other); border: 1px solid var(--border-strong); border-bottom-left-radius: 3px; }
-.msg-author { font-size: 0.77rem; font-weight: 700; margin-bottom: 3px; line-height: 1.2; }
-.msg-quote {
-  background: rgba(0, 0, 0, 0.26); border-left: 3px solid #818cf8; border-radius: 6px;
-  padding: 4px 8px; margin-bottom: 6px; font-size: 0.78rem; color: #cbd5e1;
-}
-.msg-body { font-size: 0.92rem; line-height: 1.46; color: #f8fafc; }
-.msg-body a { color: #60a5fa; text-decoration: underline; }
-.mention { background: rgba(88, 101, 242, 0.30); color: #c7d2fe; padding: 1px 5px; border-radius: 5px; font-weight: 600; }
-.chat-img { max-width: 285px; max-height: 245px; border-radius: 9px; margin-top: 6px; display: block; border: 1px solid rgba(255, 255, 255, 0.12); }
-.chat-audio { margin-top: 6px; width: 245px; height: 36px; border-radius: 8px; }
-.chat-file-chip {
-  display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; padding: 5px 10px;
-  background: rgba(0, 0, 0, 0.28); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 8px;
-  font-size: 0.8rem; color: #e2e8f0;
-}
-.msg-reacts { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }
-.react-chip {
-  background: rgba(15, 23, 42, 0.55); border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 999px; padding: 1px 7px; font-size: 0.74rem; color: #e2e8f0;
-}
-.msg-foot { display: flex; justify-content: flex-end; align-items: center; gap: 4px; font-size: 0.68rem; color: rgba(241, 245, 249, 0.6); margin-top: 4px; }
-.ticks { color: #38bdf8; font-weight: 700; letter-spacing: -2px; margin-right: 2px; }
+    /* --- ALT KULLANICI KARTI --- */
+    .user-panel {{
+      display: flex; align-items: center; gap: 10px; padding: 9px 10px;
+      background: rgba(10, 12, 18, 0.88); border: 1px solid var(--border); border-radius: 11px; margin: 6px 0 8px;
+    }}
+    .avatar-wrap {{ position: relative; width: 34px; height: 34px; flex-shrink: 0; }}
+    .avatar-circle {{
+      width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: 0.85rem; color: #090c12;
+    }}
+    .dot-on, .dot-off {{ position: absolute; bottom: -1px; right: -1px; width: 11px; height: 11px; border-radius: 50%; border: 2px solid #0f1118; }}
+    .dot-on  {{ background: #22c55e; }}
+    .dot-off {{ background: #64748b; }}
 
-/* --- SAĞ ÜYE PANELİ --- */
-.m-sec { font-size: 0.7rem; font-weight: 700; color: #64748b; letter-spacing: 0.06em; text-transform: uppercase; margin: 10px 0 6px; }
-.m-row { display: flex; align-items: center; gap: 9px; padding: 6px 7px; border-radius: 8px; transition: background 0.15s; }
-.m-row:hover { background: rgba(255, 255, 255, 0.05); }
-.m-name { font-size: 0.84rem; font-weight: 600; color: #e2e8f0; line-height: 1.2; }
-.m-sub  { font-size: 0.72rem; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 140px; }
+    /* --- WHATSAPP WEB + DISCORD SOHBET ALANI --- */
+    .chat-canvas {{
+      display: flex; flex-direction: column; gap: 8px; padding: 10px 6px;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.042) 1px, transparent 1px);
+      background-size: 22px 22px; border-radius: 10px; min-height: 440px;
+    }}
+    .date-sep {{ display: flex; justify-content: center; margin: 8px 0; }}
+    .date-sep span {{
+      background: rgba(14, 18, 28, 0.92); border: 1px solid var(--border); color: #94a3b8;
+      font-size: 0.72rem; font-weight: 600; padding: 3px 12px; border-radius: 999px;
+    }}
+    .msg-row {{ display: flex; align-items: flex-end; gap: 8px; width: 100%; }}
+    .msg-row.mine  {{ justify-content: flex-end; }}
+    .msg-row.other {{ justify-content: flex-start; }}
+    .msg-avatar {{
+      width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+      font-weight: 700; font-size: 0.8rem; color: #090c12; flex-shrink: 0; margin-bottom: 2px;
+    }}
+    .msg-bubble {{
+      max-width: 74%; min-width: 140px; padding: 8px 12px 6px 12px; border-radius: 14px;
+      word-wrap: break-word; overflow-wrap: break-word; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.24);
+    }}
+    .msg-bubble.mine {{ background: var(--wp-mine); border: 1px solid var(--wp-mine-border); border-bottom-right-radius: 3px; }}
+    .msg-bubble.other {{ background: var(--wp-other); border: 1px solid var(--border-strong); border-bottom-left-radius: 3px; }}
+    .msg-author {{ font-size: 0.77rem; font-weight: 700; margin-bottom: 3px; line-height: 1.2; }}
+    .msg-quote {{
+      background: rgba(0, 0, 0, 0.26); border-left: 3px solid var(--accent); border-radius: 6px;
+      padding: 4px 8px; margin-bottom: 6px; font-size: 0.78rem; color: #cbd5e1;
+    }}
+    .msg-body {{ font-size: 0.92rem; line-height: 1.46; color: #f8fafc; }}
+    .msg-body a {{ color: #60a5fa; text-decoration: underline; }}
+    .mention {{ background: var(--accent-soft); color: var(--pill-text); padding: 1px 5px; border-radius: 5px; font-weight: 600; }}
+    .chat-img {{ max-width: 285px; max-height: 245px; border-radius: 9px; margin-top: 6px; display: block; border: 1px solid rgba(255, 255, 255, 0.12); }}
+    .chat-audio {{ margin-top: 6px; width: 245px; height: 36px; border-radius: 8px; }}
+    .chat-file-chip {{
+      display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; padding: 5px 10px;
+      background: rgba(0, 0, 0, 0.28); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 8px;
+      font-size: 0.8rem; color: #e2e8f0;
+    }}
+    .msg-reacts {{ display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; }}
+    .react-chip {{
+      background: rgba(15, 23, 42, 0.55); border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 999px; padding: 1px 7px; font-size: 0.74rem; color: #e2e8f0;
+    }}
+    .msg-foot {{ display: flex; justify-content: flex-end; align-items: center; gap: 4px; font-size: 0.68rem; color: rgba(241, 245, 249, 0.6); margin-top: 4px; }}
+    .ticks {{ color: #38bdf8; font-weight: 700; letter-spacing: -2px; margin-right: 2px; }}
 
-/* --- GÖREV ETİKETLERİ & KPI --- */
-.tag-high { background: rgba(239,68,68,.18); color: #fca5a5; padding: 2px 8px; border-radius: 6px; font-size: 0.73rem; font-weight: 600; }
-.tag-mid  { background: rgba(245,158,11,.18); color: #fcd34d; padding: 2px 8px; border-radius: 6px; font-size: 0.73rem; font-weight: 600; }
-.tag-low  { background: rgba(16,185,129,.18); color: #6ee7b7; padding: 2px 8px; border-radius: 6px; font-size: 0.73rem; font-weight: 600; }
-.kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
-.kpi-box  { background: var(--bg-surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }
-.kpi-title { font-size: 0.74rem; color: var(--text-muted); font-weight: 500; }
-.kpi-num   { font-size: 1.35rem; font-weight: 700; color: var(--text-main); margin-top: 2px; }
+    /* --- SAĞ ÜYE PANELİ --- */
+    .m-sec {{ font-size: 0.7rem; font-weight: 700; color: #64748b; letter-spacing: 0.06em; text-transform: uppercase; margin: 10px 0 6px; }}
+    .m-row {{ display: flex; align-items: center; gap: 9px; padding: 6px 7px; border-radius: 8px; transition: background 0.15s; }}
+    .m-row:hover {{ background: rgba(255, 255, 255, 0.05); }}
+    .m-name {{ font-size: 0.84rem; font-weight: 600; color: #e2e8f0; line-height: 1.2; }}
+    .m-sub  {{ font-size: 0.72rem; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 140px; }}
 
-@media (max-width: 768px) {
-  .block-container { padding-top: 3.9rem !important; padding-left: 0.8rem !important; padding-right: 0.8rem !important; }
-  .kpi-grid { grid-template-columns: repeat(2, 1fr); }
-  .msg-bubble { max-width: 88%; }
-  .channel-sub { display: none; }
-}
-</style>
-""")
+    /* --- GÖREV ETİKETLERİ & KPI --- */
+    .tag-high {{ background: rgba(239,68,68,.18); color: #fca5a5; padding: 2px 8px; border-radius: 6px; font-size: 0.73rem; font-weight: 600; }}
+    .tag-mid  {{ background: rgba(245,158,11,.18); color: #fcd34d; padding: 2px 8px; border-radius: 6px; font-size: 0.73rem; font-weight: 600; }}
+    .tag-low  {{ background: rgba(16,185,129,.18); color: #6ee7b7; padding: 2px 8px; border-radius: 6px; font-size: 0.73rem; font-weight: 600; }}
+    .kpi-grid {{ display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }}
+    .kpi-box  {{ background: var(--bg-surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }}
+    .kpi-title {{ font-size: 0.74rem; color: var(--text-muted); font-weight: 500; }}
+    .kpi-num   {{ font-size: 1.35rem; font-weight: 700; color: var(--text-main); margin-top: 2px; }}
+
+    @media (max-width: 820px) {{
+      .block-container {{ padding-top: 3.9rem !important; padding-left: 0.8rem !important; padding-right: 0.8rem !important; }}
+      .kpi-grid {{ grid-template-columns: repeat(2, 1fr); }}
+      .step-grid, .feat-grid {{ grid-template-columns: 1fr; }}
+      .msg-bubble {{ max-width: 88%; }}
+      .channel-sub {{ display: none; }}
+    }}
+    </style>
+    """)
 
 
 # =====================================================================
@@ -375,18 +499,18 @@ def backup_db(dst: Path):
 
 
 @st.cache_resource
-def init_db_v7():
+def init_db_v75():
     c = conn()
-    c.execute("PRAGMA journal_mode=WAL")  # kalıcı ayar; her bağlantıda tekrar gerekmez
+    c.execute("PRAGMA journal_mode=WAL")
     c.executescript("""
     CREATE TABLE IF NOT EXISTS users(
         id INTEGER PRIMARY KEY, name TEXT UNIQUE COLLATE NOCASE, pw TEXT, salt TEXT,
-        created REAL, last_seen REAL DEFAULT 0, status_text TEXT DEFAULT ''
+        created REAL, last_seen REAL DEFAULT 0, status_text TEXT DEFAULT '', theme TEXT DEFAULT 'aurora'
     );
     CREATE TABLE IF NOT EXISTS sessions(token TEXT PRIMARY KEY, uid INTEGER, expires REAL);
     CREATE TABLE IF NOT EXISTS groups(
         id INTEGER PRIMARY KEY, name TEXT, code TEXT UNIQUE, owner INTEGER,
-        created REAL, notice TEXT DEFAULT ''
+        created REAL, notice TEXT DEFAULT '', icon TEXT DEFAULT '⚡'
     );
     CREATE TABLE IF NOT EXISTS members(gid INTEGER, uid INTEGER, PRIMARY KEY(gid, uid));
     CREATE TABLE IF NOT EXISTS messages(
@@ -416,8 +540,10 @@ def init_db_v7():
     migrations = (
         "ALTER TABLE tasks ADD COLUMN priority TEXT DEFAULT 'mid'",
         "ALTER TABLE groups ADD COLUMN notice TEXT DEFAULT ''",
+        "ALTER TABLE groups ADD COLUMN icon TEXT DEFAULT '⚡'",
         "ALTER TABLE users ADD COLUMN last_seen REAL DEFAULT 0",
         "ALTER TABLE users ADD COLUMN status_text TEXT DEFAULT ''",
+        "ALTER TABLE users ADD COLUMN theme TEXT DEFAULT 'aurora'",
         "ALTER TABLE users ADD COLUMN iters INTEGER DEFAULT 200000",
         "ALTER TABLE messages ADD COLUMN reply_to INTEGER DEFAULT NULL",
         "ALTER TABLE messages ADD COLUMN file_id INTEGER DEFAULT NULL",
@@ -437,7 +563,6 @@ def init_db_v7():
     CREATE INDEX IF NOT EXISTS idx_polls_gid ON polls(gid);
     CREATE INDEX IF NOT EXISTS idx_vp_gid ON voice_presence(gid);
     """)
-    # Eski düz metin token'lar (hash 64 karakter) geçersiz sayılır; süresi dolanlar temizlenir.
     c.execute("DELETE FROM sessions WHERE expires < ? OR length(token) != 64", (time.time(),))
     c.commit()
     c.close()
@@ -450,7 +575,7 @@ def init_db_v7():
     return True
 
 
-init_db_v7()
+init_db_v75()
 
 # =====================================================================
 # YARDIMCI FONKSİYONLAR
@@ -474,7 +599,6 @@ def hp(pw, salt, iters=PBKDF2_ITERS):
 
 
 def th(token: str) -> str:
-    """Session token'ı DB'de hash'li saklarız."""
     return hashlib.sha256(token.encode()).hexdigest()
 
 
@@ -495,7 +619,7 @@ def rate_hit(key):
 
 def new_group_code():
     while True:
-        c = secrets.token_hex(5).upper()  # 10 karakter
+        c = secrets.token_hex(5).upper()
         if not q("SELECT 1 FROM groups WHERE code=?", (c,), one=True):
             return c
 
@@ -519,7 +643,6 @@ def day_label(ts):
 
 
 def format_chat_text(raw: str, names=None) -> str:
-    """Metni güvenli HTML'e çevirir. names verilirse sadece gerçek üye adları @mention olarak vurgulanır."""
     def _mention(m):
         if names is None or m.group(1).lower() in names:
             return f'<span class="mention">@{m.group(1)}</span>'
@@ -559,8 +682,8 @@ def register(n, p):
     s = secrets.token_hex(16)
     try:
         q(
-            "INSERT INTO users(name,pw,salt,created,last_seen,iters) VALUES(?,?,?,?,?,?)",
-            (n, hp(p, s), s, time.time(), time.time(), PBKDF2_ITERS),
+            "INSERT INTO users(name,pw,salt,created,last_seen,iters,theme) VALUES(?,?,?,?,?,?,?)",
+            (n, hp(p, s), s, time.time(), time.time(), PBKDF2_ITERS, "aurora"),
             w=True,
         )
     except sqlite3.IntegrityError:
@@ -569,7 +692,6 @@ def register(n, p):
 
 
 def login(n, p):
-    """Başarılıysa (uid, token); hatalıysa None; çok deneme varsa "RATE" döner."""
     key = "login:" + n.strip().lower()
     if rate_limited(key):
         return "RATE"
@@ -579,7 +701,7 @@ def login(n, p):
         rate_hit(key)
         return None
     _rl_store().pop(key, None)
-    if iters < PBKDF2_ITERS:  # eski hash'i sessizce yükselt
+    if iters < PBKDF2_ITERS:
         q("UPDATE users SET pw=?, iters=? WHERE id=?", (hp(p, u["salt"], PBKDF2_ITERS), PBKDF2_ITERS, u["id"]), w=True)
     t = secrets.token_urlsafe(24)
     q("INSERT INTO sessions VALUES(?,?,?)", (th(t), u["id"], time.time() + SESSION_DAYS * 86400), w=True)
@@ -638,7 +760,6 @@ def group_usage_bytes(gid):
 
 
 def upload_error(gid, name, size):
-    """Yükleme kurallarını denetler; sorun varsa kullanıcıya gösterilecek metni döner."""
     if Path(name).suffix.lower() in BLOCKED_EXTS:
         return f"'{Path(name).suffix}' uzantılı dosyalar güvenlik nedeniyle yüklenemez."
     if size > MAX_UPLOAD_MB * 1048576:
@@ -676,7 +797,6 @@ def _data_uri(path_str, mtime, mime):
 
 
 def media_data_uri(path: Path, ext_map: dict, max_bytes: int):
-    """Dosya içeriği (path, mtime) bazında önbelleğe alınır; sohbet her 3 sn yenilense de tekrar kodlanmaz."""
     ext = path.suffix.lower()
     if ext not in ext_map or not path.exists():
         return None
@@ -709,7 +829,6 @@ def cleanup_stale_voice():
 
 
 def vc_join(gid, uid, vc_id, peer_id):
-    """Presence UPSERT: aynı kanalda kalırken joined_at korunur, her çağrıda ping tazelenir."""
     now = time.time()
     q(
         """INSERT INTO voice_presence(gid,uid,vc_id,peer_id,joined_at,last_ping) VALUES(?,?,?,?,?,?)
@@ -723,7 +842,6 @@ def vc_join(gid, uid, vc_id, peer_id):
 
 
 def delete_group(gid):
-    """Grubu ve tüm bağlı verilerini tek transaction'da siler."""
     for f in q("SELECT path FROM files WHERE gid=?", (gid,)):
         (UP / f["path"]).unlink(missing_ok=True)
     c = conn()
@@ -739,13 +857,61 @@ def delete_group(gid):
         c.close()
 
 
+def render_guide_content():
+    """Hem grupsuz karşılama ekranında hem de 'nasıl-kullanılır' rehber sayfasında ortak kullanılır."""
+    render_html("""
+    <div class="step-grid">
+      <div class="step-card">
+        <div class="step-num">1</div>
+        <div class="step-title">Grup Kur veya Katıl</div>
+        <div class="step-text">Kendin yeni bir çalışma alanı oluşturabilir ya da arkadaşının paylaştığı <strong>davet linki / 10 haneli kod</strong> ile mevcut bir ekibe katılabilirsin.</div>
+      </div>
+      <div class="step-card">
+        <div class="step-num">2</div>
+        <div class="step-title">Ekibini Tek Tıkla Davet Et</div>
+        <div class="step-text">Sol menüdeki <strong>⚙️ üyeler-ve-davet</strong> sekmesinden özel davet linkini kopyalayıp WhatsApp veya Discord'dan gönder; tıklayan herkes anında gruba katılır.</div>
+      </div>
+      <div class="step-card">
+        <div class="step-num">3</div>
+        <div class="step-title">Sohbet Et, Sese Gir & Planla</div>
+        <div class="step-text">Sol menüdeki kanallardan anlık mesajlaşabilir, gecikmesiz ses odalarına girebilir, görev dağılımı yapıp ortak not ve dosya paylaşabilirsin.</div>
+      </div>
+    </div>
+    <div class="feat-grid">
+      <div class="feat-card">
+        <div class="feat-head">💬 # sohbet & Sesli Mesaj</div>
+        <div class="feat-body">Anlık mesajlaşma, <strong>@kullanıcı</strong> etiketleme, mesaj yanıtlama, emoji tepkileri, fotoğraf/dosya paylaşımı ve tarayıcıdan doğrudan sesli mesaj kaydı.</div>
+      </div>
+      <div class="feat-card">
+        <div class="feat-head">🔊 WebRTC Canlı Ses Kanalları</div>
+        <div class="feat-body"><strong>Bas-Konuş (varsayılan V tuşu)</strong> veya Açık Mikrofon modu, kişi bazlı ses ayarı ve mikrofonu olmayanlar için <strong>Dinleyici Modu</strong>. Sohbet ederken ses kopmasın diye <em>Ayrı Pencerede Aç</em> özelliğini kullanabilirsin.</div>
+      </div>
+      <div class="feat-card">
+        <div class="feat-head">📋 # görevler (Kanban Panosu)</div>
+        <div class="feat-body"><em>Yapılacak → Sürüyor → Bitti</em> sütunlarıyla ekip işlerini takip et; her göreve öncelik seviyesi, son tarih ve sorumlu kişi ata.</div>
+      </div>
+      <div class="feat-card">
+        <div class="feat-head">📊 # anketler</div>
+        <div class="feat-body">Toplantı saati, oyun seçimi veya proje kararları için çok seçenekli anketler başlat, canlı oy dağılımını yüzdelik çubuklarla gör.</div>
+      </div>
+      <div class="feat-card">
+        <div class="feat-head">📝 # notlar (Ortak Markdown)</div>
+        <div class="feat-body">Toplantı tutanakları, kod parçacıkları veya kurallar için Markdown destekli ortak notlar oluştur ve önizle.</div>
+      </div>
+      <div class="feat-card">
+        <div class="feat-head">📁 # dosyalar & 🎨 Temalar</div>
+        <div class="feat-body">Ekip içi ortak dosya deposunu kullan; sol alt paneldeki <strong>🎨 Tema</strong> menüsünden arayüz rengini kendi zevkine göre değiştir.</div>
+      </div>
+    </div>
+    """)
+
+
 def rr():
     st.rerun()
 
 
 # =====================================================================
-# WEBRTC SES KANALI STÜDYOSU v7.0
-# (Güvenli peer doğrulama, glare çözümü, TURN, arka planda çalışan döngü)
+# WEBRTC SES KANALI STÜDYOSU v7.5
 # =====================================================================
 VOICE_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
 <html lang="tr">
@@ -757,6 +923,7 @@ VOICE_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 * { box-sizing: border-box; margin: 0; padding: 0; }
+:root { --accent: __ACCENT__; }
 body {
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   background: radial-gradient(circle at top left, #131c31 0%, #0b0e16 55%, #0f1022 100%);
@@ -769,7 +936,7 @@ body {
 }
 .tb-left { display: flex; align-items: center; gap: 12px; }
 .vc-badge {
-  width: 40px; height: 40px; border-radius: 12px; background: linear-gradient(135deg, #5865f2, #10b981);
+  width: 40px; height: 40px; border-radius: 12px; background: linear-gradient(135deg, var(--accent), #10b981);
   display: flex; align-items: center; justify-content: center; font-size: 1.25rem;
 }
 .tb-title { font-size: 1.05rem; font-weight: 700; color: #f8fafc; }
@@ -792,8 +959,8 @@ body {
 .btn-green:hover { background: #15803d; }
 .btn-danger-solid { background: #dc2626; border-color: #ef4444; color: #fff; }
 .btn-danger-solid:hover { background: #b91c1c; }
-.btn-accent { background: #5865f2; border-color: #6366f1; color: #fff; }
-.btn-accent:hover { background: #4752c4; }
+.btn-accent { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn-accent:hover { filter: brightness(0.92); }
 .btn-active { background: rgba(239, 68, 68, 0.24); border-color: #ef4444; color: #fecaca; }
 .btn-recording { background: rgba(245, 158, 11, 0.25); border-color: #f59e0b; color: #fde68a; animation: pulseBorder 1s infinite; }
 @keyframes pulseBorder { 0%, 100% { box-shadow: 0 0 0 0 rgba(245,158,11,0.45); } 50% { box-shadow: 0 0 0 5px rgba(245,158,11,0); } }
@@ -834,17 +1001,17 @@ body {
 .ptag.listen { background: rgba(56,189,248,0.2); color: #7dd3fc; }
 
 .peer-vol { width: 100%; margin-top: 4px; display: flex; align-items: center; gap: 6px; font-size: 0.72rem; color: #94a3b8; }
-.peer-vol input[type="range"] { flex: 1; accent-color: #5865f2; cursor: pointer; }
+.peer-vol input[type="range"] { flex: 1; accent-color: var(--accent); cursor: pointer; }
 .peer-mute-mini { background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.1); color: #e2e8f0; border-radius: 6px; padding: 2px 6px; font-size: 0.72rem; cursor: pointer; }
 .peer-mute-mini.off { background: rgba(239,68,68,0.25); border-color: #ef4444; }
 
 .ptt-zone { margin-top: 12px; display: flex; flex-direction: column; gap: 10px; }
 .ptt-big-btn {
-  width: 100%; padding: 18px 16px; border-radius: 14px; border: 2px dashed rgba(88, 101, 242, 0.55);
-  background: rgba(88, 101, 242, 0.12); color: #e0e7ff; font-size: 0.98rem; font-weight: 700; cursor: pointer;
+  width: 100%; padding: 18px 16px; border-radius: 14px; border: 2px dashed rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.05); color: #e0e7ff; font-size: 0.98rem; font-weight: 700; cursor: pointer;
   display: flex; flex-direction: column; align-items: center; gap: 4px; transition: all 0.12s ease; touch-action: none;
 }
-.ptt-big-btn:hover { background: rgba(88, 101, 242, 0.2); }
+.ptt-big-btn:hover { background: rgba(255, 255, 255, 0.10); border-color: var(--accent); }
 .ptt-big-btn.transmitting {
   background: linear-gradient(135deg, #16a34a, #0d9488); border: 2px solid #4ade80; color: #ffffff;
   box-shadow: 0 0 28px rgba(34, 197, 94, 0.38); transform: scale(0.99);
@@ -863,14 +1030,14 @@ select {
   width: 100%; padding: 8px 10px; border-radius: 9px; background: rgba(11, 14, 22, 0.95); color: #f1f5f9;
   border: 1px solid rgba(255,255,255,0.14); font-family: inherit; font-size: 0.82rem;
 }
-input[type="range"] { width: 100%; accent-color: #5865f2; cursor: pointer; }
+input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
 
 .mode-switch { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .mode-btn {
   padding: 8px; border-radius: 9px; border: 1px solid rgba(255,255,255,0.12); background: rgba(15, 19, 30, 0.9);
   color: #94a3b8; font-size: 0.8rem; font-weight: 600; cursor: pointer; font-family: inherit; transition: 0.15s;
 }
-.mode-btn.active { background: rgba(88, 101, 242, 0.25); border-color: #6366f1; color: #fff; }
+.mode-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
 
 .keybind-box {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
@@ -890,7 +1057,7 @@ input[type="range"] { width: 100%; accent-color: #5865f2; cursor: pointer; }
   display: flex; align-items: center; gap: 7px; background: rgba(13, 16, 24, 0.85); border: 1px solid rgba(255,255,255,0.08);
   padding: 7px 9px; border-radius: 9px; font-size: 0.77rem; color: #cbd5e1; cursor: pointer;
 }
-.chk input { accent-color: #5865f2; cursor: pointer; }
+.chk input { accent-color: var(--accent); cursor: pointer; }
 
 .log-box {
   margin-top: 8px; font-size: 0.73rem; color: #94a3b8; background: rgba(10, 12, 18, 0.85);
@@ -1018,11 +1185,9 @@ input[type="range"] { width: 100%; accent-color: #5865f2; cursor: pointer; }
 </div>
 
 <script>
-// Pop-out açarken tertemiz şablon kullanmak için ilk HTML'i baştan sakla
 const CLEAN_HTML = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
 const CFG = __CFG_JSON__;
 
-// Güvenlik: sadece sunucunun bildirdiği grup üyelerinin peer ID'leri kabul edilir.
 const ALLOWED = new Set(CFG.allMemberPeers.map(x => x.peerId));
 const SAFE_COLOR = /^#[0-9a-fA-F]{6}$/;
 const SAFE_MY_COLOR = SAFE_COLOR.test(CFG.myColor) ? CFG.myColor : '#38bdf8';
@@ -1064,7 +1229,6 @@ let tickBuf = null;
 let hbCount = 0;
 let idRetry = 0;
 
-// Sadece gerçek bağlantı kuranlar connected=true olur -> hayalet / klon kart oluşmaz!
 const remotePeers = new Map();
 
 const $ = (id) => document.getElementById(id);
@@ -1181,7 +1345,6 @@ function syncModeUI() {
 }
 
 function renderPeers(force) {
-  // Kullanıcı bir ses kaydırıcısını sürüklerken kartları yeniden çizme (kaydırıcı sıfırlanmasın)
   const ae = document.activeElement;
   if (!force && ae && ae.type === 'range' && ae.closest && ae.closest('.peer-card')) return;
 
@@ -1208,7 +1371,6 @@ function renderPeers(force) {
     peersGrid.appendChild(card);
   }
 
-  // SADECE gerçekten bağlı (connected === true) olan katılımcıları çiz
   remotePeers.forEach((p, pid) => {
     if (!p.connected || pid === CFG.myPeerId) return;
     count++;
@@ -1266,7 +1428,6 @@ function applyRemoteGain(p) {
 
 function applyAllRemoteGains() { remotePeers.forEach(p => applyRemoteGain(p)); }
 
-// Karşı tarafa sadece durum bilgisi gönderilir; kimlik (ad/renk) sunucudan gelen listeden alınır.
 function makeStatePayload(kind) {
   return {
     type: kind || 'state',
@@ -1311,7 +1472,6 @@ function initAudioGraphBase() {
   }
   if (!processedDest) {
     processedDest = audioCtx.createMediaStreamDestination();
-    // WebRTC'nin dinleyici modunda bile aktif ses kanalı taşıması için 0 kazançlı sessiz sinyal
     keepaliveOsc = audioCtx.createOscillator();
     const silentGain = audioCtx.createGain();
     silentGain.gain.value = 0;
@@ -1358,7 +1518,6 @@ async function attachMicrophone() {
   try {
     stream = await navigator.mediaDevices.getUserMedia(preferred);
   } catch (firstErr) {
-    // Bazı USB/Bluetooth kulaklıklar strict filtrelerde hata verebilir; yalın modda tekrar dene
     if (firstErr.name === 'OverconstrainedError' || firstErr.name === 'ConstraintNotSatisfiedError' || devId) {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
     } else {
@@ -1412,7 +1571,6 @@ function explainMicError(err) {
   };
 }
 
-// requestAnimationFrame yerine setInterval: pencere arka plandayken/örtülüyken de çalışmaya devam eder.
 function tick() {
   if (!isConnected || !localAnalyser) return;
 
@@ -1478,7 +1636,6 @@ function startAudioLoop() {
   tickTimer = setInterval(tick, 50);
 }
 
-// Kimlik bilgisi SADECE sunucunun verdiği üye listesinden gelir. Listede olmayan peer -> null.
 function ensureRemoteEntry(pid) {
   if (!ALLOWED.has(pid)) return null;
   const known = CFG.allMemberPeers.find(x => x.peerId === pid);
@@ -1630,8 +1787,6 @@ function removePeer(pid) {
   }
 }
 
-// Glare çözümü: iki taraf aynı anda aramasın diye SADECE ID'si alfabetik olarak küçük olan arar.
-// Büyük ID'li taraf gelen aramayı bekler. Periyodik keşif sayesinde geç gelenler/kopanlar yeniden bağlanır.
 function callTargetPeer(target) {
   if (!peer || !isConnected || target.peerId === CFG.myPeerId) return;
   if (CFG.myPeerId > target.peerId) return;
@@ -1712,13 +1867,11 @@ async function connectVoice(listenOnlyMode) {
       timerText.textContent = `· ${mm}:${ss}`;
     }, 1000);
 
-    // Canlı kalp atışı + periyodik keşif + kopan hayalet bağlantıları temizleme
     heartbeatInterval = setInterval(() => {
       broadcastState('ping');
       hbCount++;
       const now = Date.now();
       remotePeers.forEach((p, pid) => {
-        // Medya bağlantısı sağlıklıysa veri kanalı sessiz olsa bile "görüldü" say
         try {
           const st = p.call && p.call.peerConnection && p.call.peerConnection.iceConnectionState;
           if (st === 'connected' || st === 'completed') p.lastSeen = now;
@@ -1743,7 +1896,6 @@ async function connectVoice(listenOnlyMode) {
   peer.on('error', (err) => {
     if (err.type === 'peer-unavailable') return;
     if (err.type === 'unavailable-id') {
-      // Sayfa yenilenince broker eski kimliği birkaç saniye tutar: otomatik yeniden dene.
       if (!isConnected && idRetry < 4) {
         idRetry++;
         addLog(`Kimlik meşgul, yeniden deneniyor (${idRetry}/4)…`);
@@ -1801,7 +1953,6 @@ function disconnectVoice(silent) {
   renderPeers(true);
 }
 
-// Bas-Konuş Kontrolü
 function pttPress() {
   if (!isConnected || isListenOnly || talkMode !== 'ptt' || isMuted || isDeafened) return;
   if (pttTailTimer) { clearTimeout(pttTailTimer); pttTailTimer = null; }
@@ -1809,7 +1960,6 @@ function pttPress() {
     pttHeld = true;
     pttTailActive = true;
     playTone('ptt_on');
-    // Döngüyü beklemeden hemen yayını aç
     if (txGainNode && audioCtx) txGainNode.gain.setTargetAtTime(1.0, audioCtx.currentTime, 0.01);
     $('btnPttHold').classList.add('transmitting');
     $('pttMainLabel').textContent = '🔴 KONUŞUYORSUN…';
@@ -1833,7 +1983,6 @@ function pttRelease() {
   }
 }
 
-// Klavye Dinleyicileri
 window.addEventListener('keydown', (e) => {
   if (recordingKey) {
     e.preventDefault();
@@ -1863,7 +2012,6 @@ window.addEventListener('keyup', (e) => {
 window.addEventListener('blur', () => pttRelease());
 window.addEventListener('beforeunload', () => disconnectVoice(true));
 
-// Etkileşim Bağlantıları
 $('btnConnect').addEventListener('click', () => connectVoice(false));
 $('btnConnectListen').addEventListener('click', () => connectVoice(true));
 $('btnDisconnect').addEventListener('click', () => disconnectVoice(false));
@@ -1987,7 +2135,6 @@ function openPopout() {
 $('btnPopout').addEventListener('click', openPopout);
 $('btnAlertPopout').addEventListener('click', openPopout);
 
-// İlk Başlatma
 $('vcTitle').textContent = `${CFG.channelName} · ${CFG.groupName}`;
 if (window.opener) {
   $('btnPopout').style.display = 'none';
@@ -2006,7 +2153,7 @@ def turn_ice_servers():
         {"urls": "stun:stun1.l.google.com:19302"},
         {"urls": "stun:global.stun.twilio.com:3478"},
     ]
-    if os.environ.get("TURN_URL"):  # NAT arkasındaki (mobil veri/CGNAT) kullanıcılar için röle
+    if os.environ.get("TURN_URL"):
         ice.append(
             {
                 "urls": os.environ["TURN_URL"],
@@ -2017,13 +2164,13 @@ def turn_ice_servers():
     return ice
 
 
-def build_voice_studio_html(cfg: dict) -> str:
+def build_voice_studio_html(cfg: dict, accent_hex: str = "#5865f2") -> str:
     title = html.escape(f"{cfg['channelName']} — {cfg['groupName']}")
+    safe_acc = accent_hex if re.match(r"^#[0-9a-fA-F]{6}$", accent_hex) else "#5865f2"
     cfg_json = json.dumps(cfg, ensure_ascii=False).replace("</", "<\\/").replace("<!--", "<\\!--")
     cfg_json = cfg_json.replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
-    repl = {"__TITLE__": title, "__CFG_JSON__": cfg_json}
-    # Tek geçişte değiştir: kullanıcı verisindeki "__TITLE__" gibi metinler ikinci kez işlenmesin
-    return re.sub(r"__TITLE__|__CFG_JSON__", lambda m: repl[m.group(0)], VOICE_STUDIO_TEMPLATE)
+    repl = {"__TITLE__": title, "__CFG_JSON__": cfg_json, "__ACCENT__": safe_acc}
+    return re.sub(r"__TITLE__|__CFG_JSON__|__ACCENT__", lambda m: repl[m.group(0)], VOICE_STUDIO_TEMPLATE)
 
 
 # =====================================================================
@@ -2033,22 +2180,53 @@ if raw_inv := st.query_params.get("davet"):
     st.session_state["pending_invite"] = raw_inv.strip().upper()
 
 me = me_()
+active_theme_key = (me["theme"] if me and me["theme"] in THEMES else st.session_state.get("guest_theme", "aurora"))
+inject_theme_css(active_theme_key)
+
+# =====================================================================
+# 0. GİRİŞ / KAYIT KARŞILAMA EKRANI
+# =====================================================================
 if not me:
-    _, mid, _ = st.columns([1, 1.3, 1])
-    with mid:
+    left_col, right_col = st.columns([1.45, 1], gap="large", vertical_alignment="center")
+    with left_col:
         render_html("""
-        <div style="text-align:center; padding: 18px 0 18px;">
-          <div style="font-size:2.6rem;">⚡</div>
-          <h1 style="margin:6px 0 4px; font-size:1.85rem; color:#f8fafc;">Ekip Alanı</h1>
-          <p style="margin:0; color:#94a3b8; font-size:0.92rem;">Grup sohbeti, bas-konuş ses kanalları, görevler, anketler ve dosyalar.</p>
+        <div class="hero-box">
+          <div class="hero-badge">⚡ EKİP ÇALIŞMA ALANI · HEPSİ BİR ARADA</div>
+          <h1 class="hero-title">Ekibinle sohbet et, sese gir ve projelerini tek yerden yönet.</h1>
+          <p class="hero-desc">
+            Discord tarzı kanallar, WhatsApp Web akıcılığında mesajlaşma ve tarayıcı içi gecikmesiz WebRTC bas-konuş ses odaları bir arada. Kurulum gerektirmez, saniyeler içinde ekibini toplayabilirsin.
+          </p>
+        </div>
+        <div class="feat-grid" style="grid-template-columns: repeat(2, 1fr);">
+          <div class="feat-card">
+            <div class="feat-head">💬 Anlık Sohbet & Medya</div>
+            <div class="feat-body">Mesaj yanıtlama, emoji tepkileri, sesli mesaj kaydı, fotoğraf ve dosya paylaşımı.</div>
+          </div>
+          <div class="feat-card">
+            <div class="feat-head">🔊 Bas-Konuş Ses Odaları</div>
+            <div class="feat-body">Tuş atamalı PTT, açık mikrofon veya mikrofonsuz dinleyici modu ile HD sesli iletişim.</div>
+          </div>
+          <div class="feat-card">
+            <div class="feat-head">📋 Kanban Görev & Anketler</div>
+            <div class="feat-body">İşleri kişilere ata, öncelik belirle ve ekip kararları için anketler başlat.</div>
+          </div>
+          <div class="feat-card">
+            <div class="feat-head">📝 Ortak Notlar & Depo</div>
+            <div class="feat-body">Markdown destekli ekip notları ve grup içi güvenli dosya paylaşım alanı.</div>
+          </div>
         </div>
         """)
+
+    with right_col:
         if pinv := st.session_state.get("pending_invite"):
-            g_inv = q("SELECT name FROM groups WHERE code=?", (pinv,), one=True)
+            g_inv = q("SELECT name, icon FROM groups WHERE code=?", (pinv,), one=True)
             if g_inv:
-                st.info(f"📩 **{g_inv['name']}** grubuna davet edildin! Katılmak için giriş yap veya hesap oluştur.")
+                g_ico = g_inv["icon"] or "⚡"
+                st.info(f"📩 **{g_ico} {g_inv['name']}** grubuna davet edildin! Katılmak için giriş yap veya hesap oluştur.")
         with st.container(border=True):
-            mode = st.radio("İşlem", ["🔑 Giriş Yap", "✨ Kayıt Ol"], horizontal=True, label_visibility="collapsed")
+            st.markdown("### 👋 Hoş Geldin")
+            st.caption("Başlamak için hesabına giriş yap veya 10 saniyede yeni hesap oluştur.")
+            mode = st.radio("İşlem", ["🔑 Giriş Yap", "✨ Yeni Hesap Oluştur"], horizontal=True, label_visibility="collapsed")
             if mode == "🔑 Giriş Yap":
                 with st.form("li"):
                     n = st.text_input("Kullanıcı adı", placeholder="ör. oguzhan")
@@ -2067,14 +2245,14 @@ if not me:
                 with st.form("re"):
                     n = st.text_input("Kullanıcı adı", key="rn", placeholder="2-24 karakter (harf, rakam, _)")
                     p = st.text_input("Şifre", type="password", key="rp", placeholder="En az 6 karakter")
-                    if st.form_submit_button("Hesap Oluştur", type="primary", use_container_width=True):
+                    if st.form_submit_button("Hesap Oluştur ve Başla", type="primary", use_container_width=True):
                         err = register(n, p)
                         if err:
                             st.error(err)
                         else:
                             r = login(n, p)
                             if r and r != "RATE":
-                                st.session_state.update(uid=r[0], tok=r[1])
+                                st.session_state.update(uid=r[0], tok=r[1], show_welcome_tip=True)
                                 st.query_params["t"] = r[1]
                                 rr()
         st.caption("🔒 Oturum bağlantını (adres çubuğundaki ?t=… kısmı) kimseyle paylaşma.")
@@ -2095,6 +2273,7 @@ if pinv := st.session_state.pop("pending_invite", None):
             q("INSERT OR IGNORE INTO members VALUES(?,?)", (g_inv["id"], me["id"]), w=True)
             st.query_params["g"] = str(g_inv["id"])
             st.session_state["_goto_g"] = g_inv["id"]
+            st.session_state["show_welcome_tip"] = True
             st.toast(f"🎉 '{g_inv['name']}' grubuna katıldın!")
         else:
             rate_hit(f"join:{me['id']}")
@@ -2106,7 +2285,7 @@ if pinv := st.session_state.pop("pending_invite", None):
 # =====================================================================
 @st.fragment(run_every=10)
 def sidebar_voice(gid_, code_, uid_):
-    if st.session_state.get("in_vc_gid") == gid_:  # sekme açık oldukça ses odasındaki varlığını tazele
+    if st.session_state.get("in_vc_gid") == gid_:
         q("UPDATE voice_presence SET last_ping=? WHERE gid=? AND uid=?", (time.time(), gid_, uid_), w=True)
     vcs_ = ensure_voice_channels(gid_)
     vp_rows = q(
@@ -2149,7 +2328,7 @@ if "show_members" not in st.session_state:
 
 with st.sidebar:
     ids = [g["id"] for g in groups]
-    if "_goto_g" in st.session_state:  # yeni kurulan/katılınan grubu seçili yap (widget oluşmadan önce)
+    if "_goto_g" in st.session_state:
         st.session_state["gsel"] = st.session_state.pop("_goto_g")
     if st.session_state.get("gsel") not in ids:
         st.session_state.pop("gsel", None)
@@ -2161,7 +2340,7 @@ with st.sidebar:
             ids,
             index=idx,
             key="gsel",
-            format_func=lambda i: "⚡ " + next(g["name"] for g in groups if g["id"] == i),
+            format_func=lambda i: (next((g["icon"] or "⚡") for g in groups if g["id"] == i) + " " + next(g["name"] for g in groups if g["id"] == i)),
         )
         st.query_params["g"] = str(gid)
     else:
@@ -2171,10 +2350,11 @@ with st.sidebar:
     with c_new.popover("➕ Kur", use_container_width=True):
         with st.form("ng", clear_on_submit=True):
             gn = st.text_input("Grup adı", placeholder="ör. Proje Ekibi", max_chars=60)
+            gico = st.selectbox("Sunucu İkonu", GROUP_ICONS, index=0)
             if st.form_submit_button("Oluştur", type="primary", use_container_width=True) and gn.strip():
                 new_id = q(
-                    "INSERT INTO groups(name,code,owner,created,notice) VALUES(?,?,?,?,?)",
-                    (gn.strip(), new_group_code(), me["id"], time.time(), ""),
+                    "INSERT INTO groups(name,code,owner,created,notice,icon) VALUES(?,?,?,?,?,?)",
+                    (gn.strip(), new_group_code(), me["id"], time.time(), "", gico),
                     w=True,
                 )
                 q("INSERT INTO members VALUES(?,?)", (new_id, me["id"]), w=True)
@@ -2237,7 +2417,7 @@ with st.sidebar:
                         )
                         rr()
 
-        render_html("<div class='sb-cat'>YÖNETİM</div>")
+        render_html("<div class='sb-cat'>YÖNETİM & YARDIM</div>")
         if st.button(
             "⚙️  üyeler-ve-davet",
             key="nav_members",
@@ -2245,6 +2425,14 @@ with st.sidebar:
             type="primary" if st.session_state["page"] == "members" else "secondary",
         ):
             st.session_state["page"] = "members"
+            rr()
+        if st.button(
+            "❓  nasıl-kullanılır",
+            key="nav_guide",
+            use_container_width=True,
+            type="primary" if st.session_state["page"] == "guide" else "secondary",
+        ):
+            st.session_state["page"] = "guide"
             rr()
 
     st.divider()
@@ -2265,37 +2453,117 @@ with st.sidebar:
     </div>
     """)
 
-    u_c1, u_c2 = st.columns(2)
+    u_c1, u_c2, u_c3 = st.columns(3)
     with u_c1.popover("✏️ Durum", use_container_width=True):
         with st.form("st_form"):
             st_txt = st.text_input("Özel durumun", value=me["status_text"] or "", placeholder="ör. Kod yazıyor…", max_chars=40)
             if st.form_submit_button("Kaydet", type="primary", use_container_width=True):
                 q("UPDATE users SET status_text=? WHERE id=?", (st_txt.strip(), me["id"]), w=True)
                 rr()
-    if u_c2.button("🚪 Çıkış", use_container_width=True):
+    with u_c2.popover("🎨 Tema", use_container_width=True):
+        theme_keys = list(THEMES.keys())
+        cur_t_idx = theme_keys.index(active_theme_key) if active_theme_key in theme_keys else 0
+        sel_theme = st.selectbox(
+            "Arayüz Teması",
+            theme_keys,
+            index=cur_t_idx,
+            format_func=lambda k: THEMES[k]["label"],
+        )
+        if st.button("Temayı Uygula", type="primary", use_container_width=True):
+            q("UPDATE users SET theme=? WHERE id=?", (sel_theme, me["id"]), w=True)
+            rr()
+    if u_c3.button("🚪 Çıkış", use_container_width=True):
         q("DELETE FROM voice_presence WHERE uid=?", (me["id"],), w=True)
         q("DELETE FROM sessions WHERE token=?", (th(st.session_state.get("tok", "")),), w=True)
         st.session_state.clear()
         st.query_params.clear()
         rr()
 
-# ---------- Grup Yoksa Karşılama ----------
+# =====================================================================
+# GRUP YOKSA İNTERAKTİF KARŞILAMA & HIZLI BAŞLANGIÇ MERKEZİ
+# =====================================================================
 if gid is None:
-    render_html("""
-    <div class="channel-bar">
-      <div class="channel-title">
-        <span class="channel-hash">⚡</span>
-        <h2>Hoş geldin!</h2>
-        <span class="channel-sub">Başlamak için sol üstten yeni grup kur veya davet linki/koduyla katıl.</span>
-      </div>
+    render_html(f"""
+    <div class="hero-box">
+      <div class="hero-badge">👋 HOŞ GELDİN, {html.escape(me['name'].upper())}</div>
+      <h1 class="hero-title">Ekip Alanı'na Hazırsın! Nereden Başlamak İstersin?</h1>
+      <p class="hero-desc">
+        Henüz bir çalışma grubuna üye değilsin. Aşağıdan <strong>kendi grubunu kurabilir</strong> veya arkadaşından aldığın <strong>davet kodunu girerek</strong> mevcut bir ekibe anında katılabilirsin.
+      </p>
     </div>
     """)
+
+    act_c1, act_c2 = st.columns(2, gap="medium")
+    with act_c1:
+        with st.container(border=True):
+            st.markdown("### 🚀 Yeni Çalışma Grubu Kur")
+            st.caption("Kendi sunucunu oluştur; sohbet, ses kanalları, görevler ve dosyalar otomatik hazırlansın.")
+            with st.form("welcome_new_group", clear_on_submit=True):
+                w_gname = st.text_input("Grup / Ekip Adı", placeholder="ör. Yazılım Ekibi, Oyun Tayfası…", max_chars=60)
+                w_gicon = st.selectbox("Grup İkonu Seç", GROUP_ICONS, index=0)
+                if st.form_submit_button("✨ Grubu Oluştur ve Başla", type="primary", use_container_width=True):
+                    if w_gname.strip():
+                        new_id = q(
+                            "INSERT INTO groups(name,code,owner,created,notice,icon) VALUES(?,?,?,?,?,?)",
+                            (w_gname.strip(), new_group_code(), me["id"], time.time(), "", w_gicon),
+                            w=True,
+                        )
+                        q("INSERT INTO members VALUES(?,?)", (new_id, me["id"]), w=True)
+                        ensure_voice_channels(new_id)
+                        st.query_params["g"] = str(new_id)
+                        st.session_state["_goto_g"] = new_id
+                        st.session_state["page"] = "chat"
+                        st.session_state["show_welcome_tip"] = True
+                        rr()
+                    else:
+                        st.error("Lütfen bir grup adı yaz.")
+
+    with act_c2:
+        with st.container(border=True):
+            st.markdown("### 🔗 Davet Koduyla Gruba Katıl")
+            st.caption("Arkadaşının paylaştığı 10 haneli grup kodunu aşağıya yapıştırarak ekibe katıl.")
+            with st.form("welcome_join_group", clear_on_submit=True):
+                w_code = st.text_input("Grup Davet Kodu", placeholder="ör. A1B2C3D4E5")
+                st.caption("💡 Eğer arkadaşın sana tam bir davet linki attıysa doğrudan o linke tıklaman yeterli.")
+                if st.form_submit_button("🚪 Gruba Katıl", type="primary", use_container_width=True):
+                    jk = f"join:{me['id']}"
+                    if rate_limited(jk, limit=10, window=300):
+                        st.error("Çok fazla deneme. Birkaç dakika sonra tekrar dene.")
+                    else:
+                        g_found = q("SELECT * FROM groups WHERE code=?", (w_code.strip().upper(),), one=True)
+                        if g_found:
+                            q("INSERT OR IGNORE INTO members VALUES(?,?)", (g_found["id"], me["id"]), w=True)
+                            st.query_params["g"] = str(g_found["id"])
+                            st.session_state["_goto_g"] = g_found["id"]
+                            st.session_state["page"] = "chat"
+                            st.session_state["show_welcome_tip"] = True
+                            rr()
+                        else:
+                            rate_hit(jk)
+                            st.error("Bu koda ait bir grup bulunamadı. Kodu kontrol et.")
+
+    st.markdown("#### 🧭 Ekip Alanı Nasıl Çalışır?")
+    render_guide_content()
     st.stop()
 
 G = next(g for g in groups if g["id"] == gid)
+g_icon = G["icon"] or "⚡"
 is_owner = G["owner"] == me["id"]
 cnt_mem = q("SELECT COUNT(*) c FROM members WHERE gid=?", (gid,), one=True)["c"]
 page = st.session_state["page"]
+
+# Yeni katılan veya yeni grup kuran kullanıcı için kapatılabilir hızlı başlangıç bandı
+if st.session_state.get("show_welcome_tip"):
+    wt1, wt2, wt3 = st.columns([5.2, 1.3, 0.5], vertical_alignment="center")
+    with wt1:
+        st.info("👋 **Hoş geldin!** Sol menüden metin ve ses kanalları arasında geçiş yapabilir, sol alttan **🎨 Tema**nı değiştirebilirsin.")
+    if wt2.button("📖 Rehberi Aç", use_container_width=True):
+        st.session_state["page"] = "guide"
+        st.session_state["show_welcome_tip"] = False
+        rr()
+    if wt3.button("✖", help="Kapat", use_container_width=True):
+        st.session_state["show_welcome_tip"] = False
+        rr()
 
 # =====================================================================
 # 1. SOHBET
@@ -2308,7 +2576,7 @@ if page == "chat":
           <div class="channel-title">
             <span class="channel-hash">#</span>
             <h2>sohbet</h2>
-            <span class="channel-sub">{html.escape(G['name'])}</span>
+            <span class="channel-sub">{html.escape(g_icon + ' ' + G['name'])}</span>
           </div>
           <span class="pill">👥 {cnt_mem}</span>
         </div>
@@ -2514,7 +2782,6 @@ if page == "chat":
                     parts.append("</div>")
                     render_html("\n".join(parts))
 
-            # Yeni mesaj gelince sohbeti en alta kaydır (yorumdaki id sadece yeni mesajda iframe'i yeniler)
             if ms and not sq_text.strip():
                 components.html(
                     f"""<!--{last_id}--><script>
@@ -2615,7 +2882,7 @@ elif page == "voice":
           <div class="channel-title">
             <span class="channel-hash">🔊</span>
             <h2>{html.escape(vc['name'])}</h2>
-            <span class="channel-sub">{html.escape(G['name'])} · Bas-Konuş & HD Ses</span>
+            <span class="channel-sub">{html.escape(g_icon + ' ' + G['name'])} · Bas-Konuş & HD Ses</span>
           </div>
           <span class="pill pill-live">● Canlı Ses Stüdyosu</span>
         </div>
@@ -2651,7 +2918,8 @@ elif page == "voice":
         "iceServers": turn_ice_servers(),
     }
 
-    components.html(build_voice_studio_html(voice_cfg), height=730, scrolling=True)
+    theme_accent = THEMES.get(active_theme_key, THEMES["aurora"])["accent"]
+    components.html(build_voice_studio_html(voice_cfg, theme_accent), height=730, scrolling=True)
 
     if is_owner and len(vcs) > 1:
         with st.expander("⚙️ Bu Ses Kanalını Yönet"):
@@ -2670,7 +2938,7 @@ elif page == "voice":
 elif page == "tasks":
     render_html(f"""
     <div class="channel-bar">
-      <div class="channel-title"><span class="channel-hash">#</span><h2>görevler</h2><span class="channel-sub">{html.escape(G['name'])}</span></div>
+      <div class="channel-title"><span class="channel-hash">#</span><h2>görevler</h2><span class="channel-sub">{html.escape(g_icon + ' ' + G['name'])}</span></div>
       <span class="pill">Kanban Panosu</span>
     </div>
     """)
@@ -2751,7 +3019,7 @@ elif page == "tasks":
 elif page == "polls":
     render_html(f"""
     <div class="channel-bar">
-      <div class="channel-title"><span class="channel-hash">#</span><h2>anketler</h2><span class="channel-sub">{html.escape(G['name'])}</span></div>
+      <div class="channel-title"><span class="channel-hash">#</span><h2>anketler</h2><span class="channel-sub">{html.escape(g_icon + ' ' + G['name'])}</span></div>
       <span class="pill">Oylama</span>
     </div>
     """)
@@ -2775,7 +3043,6 @@ elif page == "polls":
     for p in polls:
         with st.container(border=True):
             pc1, pc2 = st.columns([6, 1])
-            # Kullanıcı metni markdown olarak işlenmesin (link/resim enjeksiyonu olmasın)
             pc1.markdown(f"<h3 style='margin:0 0 4px;'>{html.escape(p['question'])}</h3>", unsafe_allow_html=True)
             pc1.caption(f"Oluşturan: {uname(p['uid'])} · {fmt_dt(p['ts'])}")
             if (p["uid"] == me["id"] or is_owner) and pc2.button("🗑 Sil", key=f"dp_{p['id']}", use_container_width=True):
@@ -2806,7 +3073,7 @@ elif page == "polls":
 elif page == "notes":
     render_html(f"""
     <div class="channel-bar">
-      <div class="channel-title"><span class="channel-hash">#</span><h2>notlar</h2><span class="channel-sub">{html.escape(G['name'])}</span></div>
+      <div class="channel-title"><span class="channel-hash">#</span><h2>notlar</h2><span class="channel-sub">{html.escape(g_icon + ' ' + G['name'])}</span></div>
       <span class="pill">Markdown</span>
     </div>
     """)
@@ -2834,7 +3101,7 @@ elif page == "notes":
                 use_container_width=True,
                 type="primary" if st.session_state.get(sk) == n["id"] else "secondary",
             ):
-                _forget_note_state(n["id"])  # başka biri değiştirdiyse güncel hali yüklensin
+                _forget_note_state(n["id"])
                 st.session_state[sk] = n["id"]
                 rr()
     with R:
@@ -2848,7 +3115,6 @@ elif page == "notes":
                     render_html(f"<h2 style='margin:0 0 8px;'>{html.escape(n['title'] or 'Adsız')}</h2>")
                     st.markdown(n["body"] or "*Henüz içerik eklenmemiş.*")
             else:
-                # Düzenleme çakışması tespiti: forma girerken görülen ts saklanır
                 ts_key = f"nts_{n['id']}"
                 if ts_key not in st.session_state:
                     st.session_state[ts_key] = n["ts"]
@@ -2882,7 +3148,7 @@ elif page == "notes":
 elif page == "files":
     render_html(f"""
     <div class="channel-bar">
-      <div class="channel-title"><span class="channel-hash">#</span><h2>dosyalar</h2><span class="channel-sub">{html.escape(G['name'])}</span></div>
+      <div class="channel-title"><span class="channel-hash">#</span><h2>dosyalar</h2><span class="channel-sub">{html.escape(g_icon + ' ' + G['name'])}</span></div>
       <span class="pill">Ortak Depo</span>
     </div>
     """)
@@ -2927,7 +3193,6 @@ elif page == "files":
                 )
             sz = f"{f['size'] / 1048576:.1f} MB" if f["size"] > 1048576 else f"{max(1, f['size'] // 1024)} KB"
             c[1].caption(sz)
-            # Dosya içeriği sadece istendiğinde belleğe okunur (her rerun'da tüm dosyalar okunmasın)
             dl_key = f"dlr_{f['id']}"
             if p.exists():
                 if st.session_state.get(dl_key):
@@ -2951,7 +3216,7 @@ elif page == "files":
 elif page == "members":
     render_html(f"""
     <div class="channel-bar">
-      <div class="channel-title"><span class="channel-hash">⚙️</span><h2>üyeler-ve-davet</h2><span class="channel-sub">{html.escape(G['name'])}</span></div>
+      <div class="channel-title"><span class="channel-hash">⚙️</span><h2>üyeler-ve-davet</h2><span class="channel-sub">{html.escape(g_icon + ' ' + G['name'])}</span></div>
       <span class="pill">👥 {cnt_mem} Üye</span>
     </div>
     """)
@@ -2968,7 +3233,6 @@ elif page == "members":
 
     st.markdown(f"#### 👥 Grup Üyeleri ({cnt_mem})")
     now_ts = time.time()
-    # N+1 sorgu yerine tek sorguda katkı sayıları
     members = q(
         """SELECT u.id, u.name, u.last_seen, u.status_text,
              (SELECT COUNT(*) FROM messages WHERE gid=m.gid AND uid=u.id)
@@ -3004,15 +3268,17 @@ elif page == "members":
     with st.container(border=True):
         if is_owner:
             with st.form("g_settings"):
-                new_name = st.text_input("Grup Adı", value=G["name"], max_chars=60)
+                gs1, gs2 = st.columns([4, 1.2])
+                new_name = gs1.text_input("Grup Adı", value=G["name"], max_chars=60)
+                cur_ico_idx = GROUP_ICONS.index(g_icon) if g_icon in GROUP_ICONS else 0
+                new_icon = gs2.selectbox("Sunucu İkonu", GROUP_ICONS, index=cur_ico_idx)
                 new_notice = st.text_input("Sabit Sohbet Duyurusu (boş bırakırsan gizlenir)", value=G["notice"] or "", max_chars=300)
                 if st.form_submit_button("Ayarları Kaydet", type="primary"):
                     if new_name.strip():
-                        q("UPDATE groups SET name=?, notice=? WHERE id=?", (new_name.strip(), new_notice.strip(), gid), w=True)
+                        q("UPDATE groups SET name=?, notice=?, icon=? WHERE id=?", (new_name.strip(), new_notice.strip(), new_icon, gid), w=True)
                         st.toast("Ayarlar kaydedildi!")
                         rr()
 
-            # Tam DB yedeği TÜM kullanıcıların verisini (hash'ler dahil) içerir -> sadece ADMIN_USERS
             if me["name"].lower() in ADMIN_USERS and DB.exists():
                 st.divider()
                 st.caption("🛡️ Yönetici: tam veritabanı yedeği (tüm gruplar ve kullanıcılar). Güvenli sakla, kimseyle paylaşma.")
@@ -3042,3 +3308,26 @@ elif page == "members":
                 st.session_state["page"] = "chat"
                 st.query_params.pop("g", None)
                 rr()
+
+# =====================================================================
+# 8. NASIL KULLANILIR / HIZLI REHBER
+# =====================================================================
+elif page == "guide":
+    render_html(f"""
+    <div class="channel-bar">
+      <div class="channel-title"><span class="channel-hash">❓</span><h2>nasıl-kullanılır</h2><span class="channel-sub">{html.escape(g_icon + ' ' + G['name'])}</span></div>
+      <span class="pill">Hızlı Başlangıç Rehberi</span>
+    </div>
+    <div class="hero-box">
+      <div class="hero-badge">📖 KULLANIM KILAVUZU & İPUÇLARI</div>
+      <h2 class="hero-title">Ekip Alanı'ndan En İyi Şekilde Yararlan</h2>
+      <p class="hero-desc">
+        Uygulamaya ilk defa girdiysen aşağıdaki 3 adımı ve kanal özetlerini inceleyerek ekibinle hemen çalışmaya başlayabilirsin.
+      </p>
+    </div>
+    """)
+    render_guide_content()
+    st.write("")
+    if st.button("💬 Sohbet Kanalına Dön", type="primary"):
+        st.session_state["page"] = "chat"
+        rr()
