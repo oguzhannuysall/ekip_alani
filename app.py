@@ -1,6 +1,6 @@
-"""Ekip Çalışma Alanı v7.5 - Discord/WhatsApp Web Arayüzü, WebRTC Ses Kanalları (PTT + Dinleyici Modu),
-TR Saati (UTC+3), Emoji Tepkileri, Sesli Mesaj, Görev Panosu, Anketler, Notlar, Dosyalar,
-Çoklu Tema Desteği ve İlk Kullanıcı Karşılama / Rehber Sistemi.
+"""Ekip Çalışma Alanı v8.0 - Discord/WhatsApp Web Arayüzü, Genel Karşılama Ekranı,
+Gruplanmış Mesaj Akışı, WebRTC Ses Kanalları (PTT + Dinleyici Modu),
+TR Saati (UTC+3), Emoji Tepkileri, Sesli Mesaj, Görev Panosu, Anketler, Notlar, Dosyalar ve Temalar.
 
 Ortam değişkenleri: DATA_DIR, ADMIN_USERS (virgülle kullanıcı adları), TURN_URL / TURN_USER / TURN_PASS,
                     MAX_UPLOAD_MB (varsayılan 25), GROUP_QUOTA_MB (varsayılan 500).
@@ -50,10 +50,10 @@ THEMES = {
     "aurora": {
         "label": "🌌 Aurora Gece (Varsayılan)",
         "bg_grad": "linear-gradient(125deg, #080b11 0%, #0f1629 25%, #0a1b23 52%, #16112a 78%, #080b11 100%)",
-        "sidebar": "rgba(15, 17, 24, 0.96)",
-        "surface": "rgba(22, 25, 35, 0.86)",
-        "card": "rgba(28, 32, 45, 0.90)",
-        "hover": "rgba(45, 52, 72, 0.78)",
+        "sidebar": "rgba(14, 16, 23, 0.97)",
+        "surface": "rgba(22, 25, 35, 0.88)",
+        "card": "rgba(28, 32, 45, 0.92)",
+        "hover": "rgba(45, 52, 72, 0.80)",
         "accent": "#5865f2",
         "accent_hover": "#4752c4",
         "accent_rgb": "88, 101, 242",
@@ -65,10 +65,10 @@ THEMES = {
     "emerald": {
         "label": "🌲 Zümrüt Orman",
         "bg_grad": "linear-gradient(125deg, #060d0a 0%, #0b1f17 28%, #091a1d 55%, #0f2419 80%, #060d0a 100%)",
-        "sidebar": "rgba(11, 20, 16, 0.96)",
-        "surface": "rgba(17, 30, 24, 0.86)",
-        "card": "rgba(22, 38, 31, 0.90)",
-        "hover": "rgba(34, 58, 47, 0.78)",
+        "sidebar": "rgba(11, 20, 16, 0.97)",
+        "surface": "rgba(17, 30, 24, 0.88)",
+        "card": "rgba(22, 38, 31, 0.92)",
+        "hover": "rgba(34, 58, 47, 0.80)",
         "accent": "#10b981",
         "accent_hover": "#059669",
         "accent_rgb": "16, 185, 129",
@@ -80,10 +80,10 @@ THEMES = {
     "sunset": {
         "label": "🌅 Cyber Gün Batımı",
         "bg_grad": "linear-gradient(125deg, #0e0812 0%, #221029 28%, #26121d 55%, #190e26 80%, #0e0812 100%)",
-        "sidebar": "rgba(20, 13, 24, 0.96)",
-        "surface": "rgba(31, 20, 36, 0.86)",
-        "card": "rgba(41, 26, 47, 0.90)",
-        "hover": "rgba(64, 40, 72, 0.78)",
+        "sidebar": "rgba(20, 13, 24, 0.97)",
+        "surface": "rgba(31, 20, 36, 0.88)",
+        "card": "rgba(41, 26, 47, 0.92)",
+        "hover": "rgba(64, 40, 72, 0.80)",
         "accent": "#f97316",
         "accent_hover": "#ea580c",
         "accent_rgb": "249, 115, 22",
@@ -95,10 +95,10 @@ THEMES = {
     "ocean": {
         "label": "🌊 Derin Okyanus",
         "bg_grad": "linear-gradient(125deg, #050a12 0%, #0a192f 28%, #072233 55%, #0c1d36 80%, #050a12 100%)",
-        "sidebar": "rgba(10, 18, 30, 0.96)",
-        "surface": "rgba(15, 28, 46, 0.86)",
-        "card": "rgba(20, 36, 58, 0.90)",
-        "hover": "rgba(32, 56, 88, 0.78)",
+        "sidebar": "rgba(10, 18, 30, 0.97)",
+        "surface": "rgba(15, 28, 46, 0.88)",
+        "card": "rgba(20, 36, 58, 0.92)",
+        "hover": "rgba(32, 56, 88, 0.80)",
         "accent": "#0ea5e9",
         "accent_hover": "#0284c7",
         "accent_rgb": "14, 165, 233",
@@ -110,10 +110,10 @@ THEMES = {
     "amber": {
         "label": "☕ Sıcak Kehribar",
         "bg_grad": "linear-gradient(125deg, #0d0a08 0%, #1f1710 28%, #241911 55%, #1a130d 80%, #0d0a08 100%)",
-        "sidebar": "rgba(20, 16, 12, 0.96)",
-        "surface": "rgba(30, 24, 18, 0.86)",
-        "card": "rgba(40, 32, 24, 0.90)",
-        "hover": "rgba(62, 49, 37, 0.78)",
+        "sidebar": "rgba(20, 16, 12, 0.97)",
+        "surface": "rgba(30, 24, 18, 0.88)",
+        "card": "rgba(40, 32, 24, 0.92)",
+        "hover": "rgba(62, 49, 37, 0.80)",
         "accent": "#eab308",
         "accent_hover": "#ca8a04",
         "accent_rgb": "234, 179, 8",
@@ -125,10 +125,10 @@ THEMES = {
     "sakura": {
         "label": "🌸 Sakura Gece",
         "bg_grad": "linear-gradient(125deg, #10080d 0%, #24101c 28%, #1d1126 55%, #261220 80%, #10080d 100%)",
-        "sidebar": "rgba(22, 13, 19, 0.96)",
-        "surface": "rgba(34, 20, 29, 0.86)",
-        "card": "rgba(44, 26, 38, 0.90)",
-        "hover": "rgba(68, 40, 58, 0.78)",
+        "sidebar": "rgba(22, 13, 19, 0.97)",
+        "surface": "rgba(34, 20, 29, 0.88)",
+        "card": "rgba(44, 26, 38, 0.92)",
+        "hover": "rgba(68, 40, 58, 0.80)",
         "accent": "#ec4899",
         "accent_hover": "#db2777",
         "accent_rgb": "236, 72, 153",
@@ -214,7 +214,7 @@ def inject_theme_css(theme_key: str):
     }}
     [data-testid="stToolbar"] {{ top: 0.35rem !important; right: 0.75rem !important; }}
     .block-container {{
-      padding-top: 4.15rem !important;
+      padding-top: 4.1rem !important;
       padding-bottom: 2rem !important;
       padding-left: 1.4rem !important;
       padding-right: 1.4rem !important;
@@ -227,20 +227,20 @@ def inject_theme_css(theme_key: str):
       backdrop-filter: blur(18px);
       border-right: 1px solid var(--border) !important;
     }}
-    [data-testid="stSidebar"] > div:first-child {{ padding-top: 0.4rem !important; }}
+    [data-testid="stSidebar"] > div:first-child {{ padding-top: 0.45rem !important; }}
     [data-testid="stSidebar"] * {{ color: var(--text-main); }}
     [data-testid="stSidebar"] .stButton > button {{
       justify-content: flex-start !important;
-      padding: 0.44rem 0.78rem !important;
+      padding: 0.5rem 0.85rem !important;
       background: transparent !important;
       border: 1px solid transparent !important;
       color: #cbd5e1 !important;
-      font-size: 0.88rem !important;
+      font-size: 0.9rem !important;
       font-weight: 500 !important;
-      border-radius: 8px !important;
-      min-height: 2.15rem !important;
+      border-radius: 9px !important;
+      min-height: 2.3rem !important;
     }}
-    [data-testid="stSidebar"] .stButton > button:hover {{ background: rgba(255, 255, 255, 0.06) !important; color: #ffffff !important; }}
+    [data-testid="stSidebar"] .stButton > button:hover {{ background: rgba(255, 255, 255, 0.07) !important; color: #ffffff !important; }}
     [data-testid="stSidebar"] .stButton > button[kind="primary"] {{
       background: var(--accent-soft) !important;
       border-left: 3px solid var(--accent) !important;
@@ -304,12 +304,12 @@ def inject_theme_css(theme_key: str):
     /* --- ÜST KANAL BAŞLIĞI --- */
     .channel-bar {{
       display: flex; justify-content: space-between; align-items: center;
-      padding: 11px 16px; background: var(--bg-surface); backdrop-filter: blur(14px);
+      padding: 10px 16px; background: var(--bg-surface); backdrop-filter: blur(14px);
       border: 1px solid var(--border); border-radius: 12px; margin-bottom: 10px;
     }}
     .channel-title {{ display: flex; align-items: center; gap: 9px; min-width: 0; }}
-    .channel-hash {{ color: var(--accent); font-size: 1.25rem; font-weight: 700; }}
-    .channel-bar h2 {{ margin: 0; font-size: 1.06rem; font-weight: 700; color: var(--text-main); white-space: nowrap; }}
+    .channel-hash {{ color: var(--accent); font-size: 1.2rem; font-weight: 700; }}
+    .channel-bar h2 {{ margin: 0; font-size: 1.05rem; font-weight: 700; color: var(--text-main); white-space: nowrap; }}
     .channel-sub {{
       font-size: 0.79rem; color: var(--text-muted); margin-left: 6px; padding-left: 10px;
       border-left: 1px solid var(--border-strong); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
@@ -323,18 +323,18 @@ def inject_theme_css(theme_key: str):
 
     /* --- KARŞILAMA & REHBER KARTLARI --- */
     .hero-box {{
-      background: linear-gradient(135deg, var(--accent-soft) 0%, var(--bg-surface) 70%);
-      border: 1px solid var(--accent-border); border-radius: 18px; padding: 24px 26px; margin-bottom: 16px;
+      background: linear-gradient(135deg, var(--accent-soft) 0%, var(--bg-surface) 72%);
+      border: 1px solid var(--accent-border); border-radius: 18px; padding: 22px 26px; margin-bottom: 14px;
     }}
     .hero-badge {{
-      display: inline-flex; align-items: center; gap: 6px; font-size: 0.75rem; font-weight: 700;
+      display: inline-flex; align-items: center; gap: 6px; font-size: 0.74rem; font-weight: 700;
       text-transform: uppercase; letter-spacing: 0.06em; color: var(--pill-text);
       background: var(--accent-soft); border: 1px solid var(--accent-border);
       padding: 4px 11px; border-radius: 999px; margin-bottom: 10px;
     }}
-    .hero-title {{ font-size: 1.55rem; font-weight: 800; color: #f8fafc; margin: 0 0 6px; line-height: 1.25; }}
-    .hero-desc {{ font-size: 0.93rem; color: #cbd5e1; margin: 0; line-height: 1.55; max-width: 780px; }}
-    .step-grid {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 16px; }}
+    .hero-title {{ font-size: 1.5rem; font-weight: 800; color: #f8fafc; margin: 0 0 6px; line-height: 1.25; }}
+    .hero-desc {{ font-size: 0.92rem; color: #cbd5e1; margin: 0; line-height: 1.55; max-width: 820px; }}
+    .step-grid {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 14px; }}
     .step-card {{
       background: var(--bg-surface); border: 1px solid var(--border); border-radius: 14px; padding: 15px 16px;
     }}
@@ -345,17 +345,17 @@ def inject_theme_css(theme_key: str):
     }}
     .step-title {{ font-size: 0.94rem; font-weight: 700; color: #f8fafc; margin-bottom: 4px; }}
     .step-text {{ font-size: 0.81rem; color: var(--text-muted); line-height: 1.48; }}
-    .feat-grid {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px; }}
+    .feat-grid {{ display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 8px; }}
     .feat-card {{
       background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 13px 14px;
     }}
-    .feat-head {{ font-size: 0.88rem; font-weight: 700; color: #f1f5f9; margin-bottom: 4px; }}
+    .feat-head {{ font-size: 0.89rem; font-weight: 700; color: #f1f5f9; margin-bottom: 4px; }}
     .feat-body {{ font-size: 0.79rem; color: var(--text-muted); line-height: 1.45; }}
 
     /* --- DUYURU & YANITLAMA --- */
     .notice-bar {{
       background: rgba(245, 158, 11, 0.11); border: 1px solid rgba(245, 158, 11, 0.28);
-      color: #fde68a; padding: 8px 14px; border-radius: 10px; font-size: 0.84rem; margin-bottom: 10px;
+      color: #fde68a; padding: 9px 14px; border-radius: 10px; font-size: 0.84rem; margin-bottom: 10px;
     }}
     .reply-banner {{
       background: var(--accent-soft); border-left: 3px solid var(--accent);
@@ -363,12 +363,16 @@ def inject_theme_css(theme_key: str):
     }}
 
     /* --- SIDEBAR KANAL BAŞLIKLARI & SES ÜYELERİ --- */
-    .sb-cat {{ font-size: 0.69rem; color: #64748b; font-weight: 700; margin: 13px 0 5px; letter-spacing: 0.08em; text-transform: uppercase; }}
+    .sb-cat {{
+      font-size: 0.71rem; color: #94a3b8; font-weight: 700; margin: 14px 4px 6px;
+      letter-spacing: 0.07em; text-transform: uppercase; border-bottom: 1px solid rgba(255,255,255,0.05);
+      padding-bottom: 4px;
+    }}
     .vc-occ-list {{
-      margin: -4px 0 6px 14px; padding-left: 10px; border-left: 2px solid rgba(34, 197, 94, 0.32);
+      margin: -2px 0 6px 14px; padding-left: 10px; border-left: 2px solid rgba(34, 197, 94, 0.35);
       display: flex; flex-direction: column; gap: 4px;
     }}
-    .vc-occ-item {{ display: flex; align-items: center; gap: 7px; font-size: 0.77rem; color: #cbd5e1; }}
+    .vc-occ-item {{ display: flex; align-items: center; gap: 7px; font-size: 0.78rem; color: #cbd5e1; }}
     .vc-occ-dot {{ width: 7px; height: 7px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 6px #22c55e; flex-shrink: 0; }}
 
     /* --- ALT KULLANICI KARTI --- */
@@ -385,36 +389,40 @@ def inject_theme_css(theme_key: str):
     .dot-on  {{ background: #22c55e; }}
     .dot-off {{ background: #64748b; }}
 
-    /* --- WHATSAPP WEB + DISCORD SOHBET ALANI --- */
+    /* --- GRUPLANMIŞ & SADE SOHBET ALANI --- */
     .chat-canvas {{
-      display: flex; flex-direction: column; gap: 8px; padding: 10px 6px;
-      background-image: radial-gradient(rgba(255, 255, 255, 0.042) 1px, transparent 1px);
-      background-size: 22px 22px; border-radius: 10px; min-height: 440px;
+      display: flex; flex-direction: column; gap: 0px; padding: 8px 8px;
+      background-image: radial-gradient(rgba(255, 255, 255, 0.032) 1px, transparent 1px);
+      background-size: 24px 24px; border-radius: 10px; min-height: 440px;
     }}
-    .date-sep {{ display: flex; justify-content: center; margin: 8px 0; }}
+    .date-sep {{ display: flex; justify-content: center; margin: 12px 0 8px; }}
     .date-sep span {{
       background: rgba(14, 18, 28, 0.92); border: 1px solid var(--border); color: #94a3b8;
-      font-size: 0.72rem; font-weight: 600; padding: 3px 12px; border-radius: 999px;
+      font-size: 0.72rem; font-weight: 600; padding: 3px 13px; border-radius: 999px;
     }}
-    .msg-row {{ display: flex; align-items: flex-end; gap: 8px; width: 100%; }}
+    .msg-row {{ display: flex; align-items: flex-end; gap: 8px; width: 100%; margin-top: 10px; }}
+    .msg-row.grouped {{ margin-top: 3px; }}
     .msg-row.mine  {{ justify-content: flex-end; }}
     .msg-row.other {{ justify-content: flex-start; }}
     .msg-avatar {{
       width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
       font-weight: 700; font-size: 0.8rem; color: #090c12; flex-shrink: 0; margin-bottom: 2px;
     }}
+    .msg-avatar-spacer {{ width: 32px; flex-shrink: 0; }}
     .msg-bubble {{
-      max-width: 74%; min-width: 140px; padding: 8px 12px 6px 12px; border-radius: 14px;
-      word-wrap: break-word; overflow-wrap: break-word; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.24);
+      max-width: 72%; min-width: 110px; padding: 7px 12px 6px 12px; border-radius: 14px;
+      word-wrap: break-word; overflow-wrap: break-word; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
     }}
-    .msg-bubble.mine {{ background: var(--wp-mine); border: 1px solid var(--wp-mine-border); border-bottom-right-radius: 3px; }}
-    .msg-bubble.other {{ background: var(--wp-other); border: 1px solid var(--border-strong); border-bottom-left-radius: 3px; }}
-    .msg-author {{ font-size: 0.77rem; font-weight: 700; margin-bottom: 3px; line-height: 1.2; }}
+    .msg-bubble.mine {{ background: var(--wp-mine); border: 1px solid var(--wp-mine-border); border-bottom-right-radius: 4px; }}
+    .msg-bubble.mine.grouped {{ border-top-right-radius: 6px; }}
+    .msg-bubble.other {{ background: var(--wp-other); border: 1px solid var(--border-strong); border-bottom-left-radius: 4px; }}
+    .msg-bubble.other.grouped {{ border-top-left-radius: 6px; }}
+    .msg-author {{ font-size: 0.76rem; font-weight: 700; margin-bottom: 3px; line-height: 1.2; }}
     .msg-quote {{
       background: rgba(0, 0, 0, 0.26); border-left: 3px solid var(--accent); border-radius: 6px;
       padding: 4px 8px; margin-bottom: 6px; font-size: 0.78rem; color: #cbd5e1;
     }}
-    .msg-body {{ font-size: 0.92rem; line-height: 1.46; color: #f8fafc; }}
+    .msg-body {{ font-size: 0.92rem; line-height: 1.45; color: #f8fafc; }}
     .msg-body a {{ color: #60a5fa; text-decoration: underline; }}
     .mention {{ background: var(--accent-soft); color: var(--pill-text); padding: 1px 5px; border-radius: 5px; font-weight: 600; }}
     .chat-img {{ max-width: 285px; max-height: 245px; border-radius: 9px; margin-top: 6px; display: block; border: 1px solid rgba(255, 255, 255, 0.12); }}
@@ -429,7 +437,7 @@ def inject_theme_css(theme_key: str):
       background: rgba(15, 23, 42, 0.55); border: 1px solid rgba(255, 255, 255, 0.14);
       border-radius: 999px; padding: 1px 7px; font-size: 0.74rem; color: #e2e8f0;
     }}
-    .msg-foot {{ display: flex; justify-content: flex-end; align-items: center; gap: 4px; font-size: 0.68rem; color: rgba(241, 245, 249, 0.6); margin-top: 4px; }}
+    .msg-foot {{ display: flex; justify-content: flex-end; align-items: center; gap: 4px; font-size: 0.67rem; color: rgba(241, 245, 249, 0.55); margin-top: 3px; }}
     .ticks {{ color: #38bdf8; font-weight: 700; letter-spacing: -2px; margin-right: 2px; }}
 
     /* --- SAĞ ÜYE PANELİ --- */
@@ -447,6 +455,7 @@ def inject_theme_css(theme_key: str):
     .kpi-box  {{ background: var(--bg-surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; }}
     .kpi-title {{ font-size: 0.74rem; color: var(--text-muted); font-weight: 500; }}
     .kpi-num   {{ font-size: 1.35rem; font-weight: 700; color: var(--text-main); margin-top: 2px; }}
+    .kpi-sub   {{ font-size: 0.74rem; color: var(--text-muted); margin-top: 2px; }}
 
     @media (max-width: 820px) {{
       .block-container {{ padding-top: 3.9rem !important; padding-left: 0.8rem !important; padding-right: 0.8rem !important; }}
@@ -499,7 +508,7 @@ def backup_db(dst: Path):
 
 
 @st.cache_resource
-def init_db_v75():
+def init_db_v8():
     c = conn()
     c.execute("PRAGMA journal_mode=WAL")
     c.executescript("""
@@ -575,7 +584,7 @@ def init_db_v75():
     return True
 
 
-init_db_v75()
+init_db_v8()
 
 # =====================================================================
 # YARDIMCI FONKSİYONLAR
@@ -858,48 +867,48 @@ def delete_group(gid):
 
 
 def render_guide_content():
-    """Hem grupsuz karşılama ekranında hem de 'nasıl-kullanılır' rehber sayfasında ortak kullanılır."""
+    """Hem karşılama merkezinde hem de rehber sayfasında ortak kullanılır."""
     render_html("""
     <div class="step-grid">
       <div class="step-card">
         <div class="step-num">1</div>
-        <div class="step-title">Grup Kur veya Katıl</div>
-        <div class="step-text">Kendin yeni bir çalışma alanı oluşturabilir ya da arkadaşının paylaştığı <strong>davet linki / 10 haneli kod</strong> ile mevcut bir ekibe katılabilirsin.</div>
+        <div class="step-title">Grup Kur veya Davetle Katıl</div>
+        <div class="step-text">Kendi çalışma alanını oluşturabilir ya da arkadaşının paylaştığı <strong>davet linki / 10 haneli kod</strong> ile mevcut bir ekibe katılabilirsin.</div>
       </div>
       <div class="step-card">
         <div class="step-num">2</div>
         <div class="step-title">Ekibini Tek Tıkla Davet Et</div>
-        <div class="step-text">Sol menüdeki <strong>⚙️ üyeler-ve-davet</strong> sekmesinden özel davet linkini kopyalayıp WhatsApp veya Discord'dan gönder; tıklayan herkes anında gruba katılır.</div>
+        <div class="step-text">Sol menüdeki <strong>👥 Üyeler & Davet</strong> sekmesinden davet linkini kopyalayıp WhatsApp veya Discord'dan gönder; tıklayan herkes anında katılır.</div>
       </div>
       <div class="step-card">
         <div class="step-num">3</div>
         <div class="step-title">Sohbet Et, Sese Gir & Planla</div>
-        <div class="step-text">Sol menüdeki kanallardan anlık mesajlaşabilir, gecikmesiz ses odalarına girebilir, görev dağılımı yapıp ortak not ve dosya paylaşabilirsin.</div>
+        <div class="step-text">Sol menüden <strong>Sohbet</strong>, <strong>Ses Kanalları</strong>, <strong>Görevler</strong> veya <strong>Notlar</strong> bölümlerine geçerek ekibinle eşzamanlı çalışabilirsin.</div>
       </div>
     </div>
     <div class="feat-grid">
       <div class="feat-card">
-        <div class="feat-head">💬 # sohbet & Sesli Mesaj</div>
-        <div class="feat-body">Anlık mesajlaşma, <strong>@kullanıcı</strong> etiketleme, mesaj yanıtlama, emoji tepkileri, fotoğraf/dosya paylaşımı ve tarayıcıdan doğrudan sesli mesaj kaydı.</div>
+        <div class="feat-head">💬 Sohbet & Sesli Mesaj</div>
+        <div class="feat-body">Art arda gelen mesajları otomatik gruplayan sade akış, <strong>@kullanıcı</strong> etiketleme, mesaj yanıtlama, emoji tepkileri, fotoğraf/dosya ve tarayıcıdan sesli mesaj.</div>
       </div>
       <div class="feat-card">
         <div class="feat-head">🔊 WebRTC Canlı Ses Kanalları</div>
-        <div class="feat-body"><strong>Bas-Konuş (varsayılan V tuşu)</strong> veya Açık Mikrofon modu, kişi bazlı ses ayarı ve mikrofonu olmayanlar için <strong>Dinleyici Modu</strong>. Sohbet ederken ses kopmasın diye <em>Ayrı Pencerede Aç</em> özelliğini kullanabilirsin.</div>
+        <div class="feat-body"><strong>Bas-Konuş (varsayılan V tuşu)</strong> veya Açık Mikrofon modu, kişi bazlı ses ayarı ve mikrofonu olmayanlar için <strong>Dinleyici Modu</strong>. Sohbet ederken ses kopmasın diye <em>Ayrı Pencerede Aç</em>'ı kullanabilirsin.</div>
       </div>
       <div class="feat-card">
-        <div class="feat-head">📋 # görevler (Kanban Panosu)</div>
+        <div class="feat-head">📋 Görevler (Kanban Panosu)</div>
         <div class="feat-body"><em>Yapılacak → Sürüyor → Bitti</em> sütunlarıyla ekip işlerini takip et; her göreve öncelik seviyesi, son tarih ve sorumlu kişi ata.</div>
       </div>
       <div class="feat-card">
-        <div class="feat-head">📊 # anketler</div>
+        <div class="feat-head">📊 Anketler</div>
         <div class="feat-body">Toplantı saati, oyun seçimi veya proje kararları için çok seçenekli anketler başlat, canlı oy dağılımını yüzdelik çubuklarla gör.</div>
       </div>
       <div class="feat-card">
-        <div class="feat-head">📝 # notlar (Ortak Markdown)</div>
+        <div class="feat-head">📝 Ortak Notlar (Markdown)</div>
         <div class="feat-body">Toplantı tutanakları, kod parçacıkları veya kurallar için Markdown destekli ortak notlar oluştur ve önizle.</div>
       </div>
       <div class="feat-card">
-        <div class="feat-head">📁 # dosyalar & 🎨 Temalar</div>
+        <div class="feat-head">📁 Dosyalar & 🎨 Kişisel Temalar</div>
         <div class="feat-body">Ekip içi ortak dosya deposunu kullan; sol alt paneldeki <strong>🎨 Tema</strong> menüsünden arayüz rengini kendi zevkine göre değiştir.</div>
       </div>
     </div>
@@ -911,7 +920,7 @@ def rr():
 
 
 # =====================================================================
-# WEBRTC SES KANALI STÜDYOSU v7.5
+# WEBRTC SES KANALI STÜDYOSU v8.0
 # =====================================================================
 VOICE_STUDIO_TEMPLATE = r"""<!DOCTYPE html>
 <html lang="tr">
@@ -2194,7 +2203,7 @@ if not me:
           <div class="hero-badge">⚡ EKİP ÇALIŞMA ALANI · HEPSİ BİR ARADA</div>
           <h1 class="hero-title">Ekibinle sohbet et, sese gir ve projelerini tek yerden yönet.</h1>
           <p class="hero-desc">
-            Discord tarzı kanallar, WhatsApp Web akıcılığında mesajlaşma ve tarayıcı içi gecikmesiz WebRTC bas-konuş ses odaları bir arada. Kurulum gerektirmez, saniyeler içinde ekibini toplayabilirsin.
+            Discord tarzı kanallar, WhatsApp Web akıcılığında gruplanmış mesajlaşma ve tarayıcı içi gecikmesiz WebRTC bas-konuş ses odaları bir arada. Kurulum gerektirmez, saniyeler içinde ekibini toplayabilirsin.
           </p>
         </div>
         <div class="feat-grid" style="grid-template-columns: repeat(2, 1fr);">
@@ -2252,7 +2261,7 @@ if not me:
                         else:
                             r = login(n, p)
                             if r and r != "RATE":
-                                st.session_state.update(uid=r[0], tok=r[1], show_welcome_tip=True)
+                                st.session_state.update(uid=r[0], tok=r[1])
                                 st.query_params["t"] = r[1]
                                 rr()
         st.caption("🔒 Oturum bağlantını (adres çubuğundaki ?t=… kısmı) kimseyle paylaşma.")
@@ -2273,7 +2282,7 @@ if pinv := st.session_state.pop("pending_invite", None):
             q("INSERT OR IGNORE INTO members VALUES(?,?)", (g_inv["id"], me["id"]), w=True)
             st.query_params["g"] = str(g_inv["id"])
             st.session_state["_goto_g"] = g_inv["id"]
-            st.session_state["show_welcome_tip"] = True
+            st.session_state["page"] = "home"
             st.toast(f"🎉 '{g_inv['name']}' grubuna katıldın!")
         else:
             rate_hit(f"join:{me['id']}")
@@ -2318,11 +2327,11 @@ def sidebar_voice(gid_, code_, uid_):
 
 
 # =====================================================================
-# DISCORD TARZI SOL MENÜ
+# RAHAT & DÜZENLİ SOL MENÜ (NAVİGASYON)
 # =====================================================================
 groups = q("SELECT g.* FROM groups g JOIN members m ON m.gid=g.id WHERE m.uid=? ORDER BY g.name", (me["id"],))
 if "page" not in st.session_state:
-    st.session_state["page"] = "chat"
+    st.session_state["page"] = "home"
 if "show_members" not in st.session_state:
     st.session_state["show_members"] = True
 
@@ -2336,18 +2345,18 @@ with st.sidebar:
         want = qp_int("g", 0)
         idx = ids.index(want) if want in ids else 0
         gid = st.selectbox(
-            "SUNUCU / GRUP",
+            "AKTİF GRUP / SUNUCU",
             ids,
             index=idx,
             key="gsel",
-            format_func=lambda i: (next((g["icon"] or "⚡") for g in groups if g["id"] == i) + " " + next(g["name"] for g in groups if g["id"] == i)),
+            format_func=lambda i: (next((g["icon"] or "⚡") for g in groups if g["id"] == i) + "  " + next(g["name"] for g in groups if g["id"] == i)),
         )
         st.query_params["g"] = str(gid)
     else:
         gid = None
 
     c_new, c_join = st.columns(2)
-    with c_new.popover("➕ Kur", use_container_width=True):
+    with c_new.popover("➕ Grup Kur", use_container_width=True):
         with st.form("ng", clear_on_submit=True):
             gn = st.text_input("Grup adı", placeholder="ör. Proje Ekibi", max_chars=60)
             gico = st.selectbox("Sunucu İkonu", GROUP_ICONS, index=0)
@@ -2361,10 +2370,10 @@ with st.sidebar:
                 ensure_voice_channels(new_id)
                 st.query_params["g"] = str(new_id)
                 st.session_state["_goto_g"] = new_id
-                st.session_state["page"] = "chat"
+                st.session_state["page"] = "home"
                 rr()
 
-    with c_join.popover("🔗 Katıl", use_container_width=True):
+    with c_join.popover("🔗 Koda Katıl", use_container_width=True):
         with st.form("jg", clear_on_submit=True):
             cd = st.text_input("Grup kodu", placeholder="ör. A1B2C3D4E5")
             if st.form_submit_button("Katıl", type="primary", use_container_width=True):
@@ -2377,7 +2386,7 @@ with st.sidebar:
                         q("INSERT OR IGNORE INTO members VALUES(?,?)", (g["id"], me["id"]), w=True)
                         st.query_params["g"] = str(g["id"])
                         st.session_state["_goto_g"] = g["id"]
-                        st.session_state["page"] = "chat"
+                        st.session_state["page"] = "home"
                         rr()
                     else:
                         rate_hit(jk)
@@ -2387,16 +2396,29 @@ with st.sidebar:
         G_sb = next(g for g in groups if g["id"] == gid)
         is_owner_sb = G_sb["owner"] == me["id"]
 
-        render_html("<div class='sb-cat'>METİN KANALLARI</div>")
         open_tasks = q("SELECT COUNT(*) c FROM tasks WHERE gid=? AND status!='done'", (gid,), one=True)["c"]
-        nav_items = [
-            ("chat", "#  sohbet"),
-            ("tasks", f"#  görevler  ({open_tasks})" if open_tasks else "#  görevler"),
-            ("polls", "#  anketler"),
-            ("notes", "#  notlar"),
-            ("files", "#  dosyalar"),
+        polls_cnt = q("SELECT COUNT(*) c FROM polls WHERE gid=?", (gid,), one=True)["c"]
+        notes_cnt = q("SELECT COUNT(*) c FROM notes WHERE gid=?", (gid,), one=True)["c"]
+        files_cnt = q("SELECT COUNT(*) c FROM files WHERE gid=?", (gid,), one=True)["c"]
+
+        render_html("<div class='sb-cat'>GENEL</div>")
+        for key, label in [
+            ("home", "🏠  Genel Karşılama"),
+            ("chat", "💬  Sohbet"),
+        ]:
+            active = st.session_state["page"] == key
+            if st.button(label, key=f"nav_{key}", use_container_width=True, type="primary" if active else "secondary"):
+                st.session_state["page"] = key
+                rr()
+
+        render_html("<div class='sb-cat'>ÇALIŞMA ALANI</div>")
+        work_items = [
+            ("tasks", f"📋  Görevler ({open_tasks})" if open_tasks else "📋  Görevler"),
+            ("polls", f"📊  Anketler ({polls_cnt})" if polls_cnt else "📊  Anketler"),
+            ("notes", f"📝  Notlar ({notes_cnt})" if notes_cnt else "📝  Notlar"),
+            ("files", f"📁  Dosyalar ({files_cnt})" if files_cnt else "📁  Dosyalar"),
         ]
-        for key, label in nav_items:
+        for key, label in work_items:
             active = st.session_state["page"] == key
             if st.button(label, key=f"nav_{key}", use_container_width=True, type="primary" if active else "secondary"):
                 st.session_state["page"] = key
@@ -2419,7 +2441,7 @@ with st.sidebar:
 
         render_html("<div class='sb-cat'>YÖNETİM & YARDIM</div>")
         if st.button(
-            "⚙️  üyeler-ve-davet",
+            "👥  Üyeler & Davet",
             key="nav_members",
             use_container_width=True,
             type="primary" if st.session_state["page"] == "members" else "secondary",
@@ -2427,7 +2449,7 @@ with st.sidebar:
             st.session_state["page"] = "members"
             rr()
         if st.button(
-            "❓  nasıl-kullanılır",
+            "❓  Nasıl Kullanılır?",
             key="nav_guide",
             use_container_width=True,
             type="primary" if st.session_state["page"] == "guide" else "secondary",
@@ -2512,8 +2534,7 @@ if gid is None:
                         ensure_voice_channels(new_id)
                         st.query_params["g"] = str(new_id)
                         st.session_state["_goto_g"] = new_id
-                        st.session_state["page"] = "chat"
-                        st.session_state["show_welcome_tip"] = True
+                        st.session_state["page"] = "home"
                         rr()
                     else:
                         st.error("Lütfen bir grup adı yaz.")
@@ -2535,8 +2556,7 @@ if gid is None:
                             q("INSERT OR IGNORE INTO members VALUES(?,?)", (g_found["id"], me["id"]), w=True)
                             st.query_params["g"] = str(g_found["id"])
                             st.session_state["_goto_g"] = g_found["id"]
-                            st.session_state["page"] = "chat"
-                            st.session_state["show_welcome_tip"] = True
+                            st.session_state["page"] = "home"
                             rr()
                         else:
                             rate_hit(jk)
@@ -2552,79 +2572,198 @@ is_owner = G["owner"] == me["id"]
 cnt_mem = q("SELECT COUNT(*) c FROM members WHERE gid=?", (gid,), one=True)["c"]
 page = st.session_state["page"]
 
-# Yeni katılan veya yeni grup kuran kullanıcı için kapatılabilir hızlı başlangıç bandı
-if st.session_state.get("show_welcome_tip"):
-    wt1, wt2, wt3 = st.columns([5.2, 1.3, 0.5], vertical_alignment="center")
-    with wt1:
-        st.info("👋 **Hoş geldin!** Sol menüden metin ve ses kanalları arasında geçiş yapabilir, sol alttan **🎨 Tema**nı değiştirebilirsin.")
-    if wt2.button("📖 Rehberi Aç", use_container_width=True):
-        st.session_state["page"] = "guide"
-        st.session_state["show_welcome_tip"] = False
+# =====================================================================
+# 0. GENEL KARŞILAMA & ÖZET EKRANI (ANA SAYFA)
+# =====================================================================
+if page == "home":
+    now_ts = time.time()
+    msg_cnt = q("SELECT COUNT(*) c FROM messages WHERE gid=?", (gid,), one=True)["c"]
+    task_rows = q("SELECT status FROM tasks WHERE gid=?", (gid,))
+    open_t = sum(1 for r in task_rows if r["status"] != "done")
+    done_t = sum(1 for r in task_rows if r["status"] == "done")
+    poll_cnt = q("SELECT COUNT(*) c FROM polls WHERE gid=?", (gid,), one=True)["c"]
+    note_cnt = q("SELECT COUNT(*) c FROM notes WHERE gid=?", (gid,), one=True)["c"]
+    file_cnt = q("SELECT COUNT(*) c FROM files WHERE gid=?", (gid,), one=True)["c"]
+    online_cnt = q(
+        "SELECT COUNT(*) c FROM members m JOIN users u ON u.id=m.uid WHERE m.gid=? AND u.last_seen >= ?",
+        (gid, now_ts - 120),
+        one=True,
+    )["c"]
+    vc_active = q(
+        "SELECT u.name, vc.id AS vc_id, vc.name AS vc_name FROM voice_presence vp "
+        "JOIN users u ON u.id=vp.uid JOIN voice_channels vc ON vc.id=vp.vc_id "
+        "WHERE vp.gid=? AND vp.last_ping >= ? ORDER BY vp.joined_at",
+        (gid, now_ts - VOICE_TTL),
+    )
+
+    render_html(f"""
+    <div class="hero-box">
+      <div class="hero-badge">{html.escape(g_icon)} {html.escape(G['name'].upper())} · ÇALIŞMA ALANI</div>
+      <h1 class="hero-title">Hoş geldin, {html.escape(me['name'])} 👋</h1>
+      <p class="hero-desc">
+        Ekibinin canlı durumunu buradan görebilir, aşağıdaki hızlı erişim kartlarından veya sol menüden istediğin kanala tek tıkla geçebilirsin.
+      </p>
+    </div>
+    """)
+
+    hb1, hb2, hb3 = st.columns(3)
+    if hb1.button("💬 Sohbete Geç", type="primary", use_container_width=True):
+        st.session_state["page"] = "chat"
         rr()
-    if wt3.button("✖", help="Kapat", use_container_width=True):
-        st.session_state["show_welcome_tip"] = False
+    if hb2.button("🔊 Ses Kanallarına Git", use_container_width=True):
+        st.session_state["page"] = "voice"
+        rr()
+    if hb3.button("🔗 Ekip Arkadaşı Davet Et", use_container_width=True):
+        st.session_state["page"] = "members"
         rr()
 
+    st.write("")
+    if G["notice"]:
+        render_html(f"<div class='notice-bar'>📌 <strong>Sabit Grup Duyurusu:</strong> {html.escape(G['notice'])}</div>")
+
+    vc_names_txt = ", ".join(r["name"] for r in vc_active) if vc_active else "Şu an ses odası boş"
+    render_html(f"""
+    <div class="kpi-grid">
+      <div class="kpi-box">
+        <div class="kpi-title">Çevrimiçi Üyeler</div>
+        <div class="kpi-num">{online_cnt} / {cnt_mem}</div>
+        <div class="kpi-sub">Aktif grup üyesi</div>
+      </div>
+      <div class="kpi-box">
+        <div class="kpi-title">Ses Kanalları</div>
+        <div class="kpi-num">{len(vc_active)} Kişi</div>
+        <div class="kpi-sub">{html.escape(vc_names_txt[:36])}</div>
+      </div>
+      <div class="kpi-box">
+        <div class="kpi-title">Açık Görevler</div>
+        <div class="kpi-num">{open_t}</div>
+        <div class="kpi-sub">{done_t} görev tamamlandı</div>
+      </div>
+      <div class="kpi-box">
+        <div class="kpi-title">İçerik & Paylaşım</div>
+        <div class="kpi-num">{msg_cnt} Mesaj</div>
+        <div class="kpi-sub">{note_cnt} not · {file_cnt} dosya</div>
+      </div>
+    </div>
+    """)
+
+    if vc_active:
+        with st.container(border=True):
+            vc_c1, vc_c2 = st.columns([4.5, 1.5], vertical_alignment="center")
+            in_str = ", ".join(f"**{r['name']}** ({r['vc_name']})" for r in vc_active)
+            vc_c1.markdown(f"🟢 **Şu an seste olanlar:** {in_str}")
+            if vc_c2.button("🔊 Yanlarına Katıl", type="primary", use_container_width=True):
+                first_vc_id = vc_active[0]["vc_id"]
+                st.session_state["page"] = "voice"
+                st.session_state["active_vc_id"] = first_vc_id
+                st.session_state["in_vc_gid"] = gid
+                vc_join(gid, me["id"], first_vc_id, make_peer_id(make_room_hash(G["code"], first_vc_id), me["id"]))
+                rr()
+
+    st.markdown("#### 🧭 Hızlı Kanal Erişimi")
+    qc1, qc2, qc3 = st.columns(3)
+    with qc1.container(border=True):
+        st.markdown("##### 💬 Sohbet Kanalı")
+        st.caption("Mesajlaşma, yanıtlama, emoji tepkileri, fotoğraf ve sesli mesaj gönderimi.")
+        if st.button(f"Sohbeti Aç ({msg_cnt})", key="go_chat", use_container_width=True):
+            st.session_state["page"] = "chat"
+            rr()
+    with qc2.container(border=True):
+        st.markdown("##### 🔊 Canlı Ses Odaları")
+        st.caption("Bas-Konuş (V tuşu), açık mikrofon veya mikrofonsuz dinleyici modu.")
+        if st.button("Ses Stüdyosunu Aç", key="go_voice", use_container_width=True):
+            st.session_state["page"] = "voice"
+            rr()
+    with qc3.container(border=True):
+        st.markdown("##### 📋 Görev Panosu")
+        st.caption("Yapılacak, sürüyor ve tamamlanan işleri ekip üyelerine ata ve takip et.")
+        if st.button(f"Görevlere Git ({open_t} açık)", key="go_tasks", use_container_width=True):
+            st.session_state["page"] = "tasks"
+            rr()
+
+    qc4, qc5, qc6 = st.columns(3)
+    with qc4.container(border=True):
+        st.markdown("##### 📊 Anketler")
+        st.caption("Toplantı saati veya ekip kararları için hızlı oylamalar başlat.")
+        if st.button(f"Anketlere Bak ({poll_cnt})", key="go_polls", use_container_width=True):
+            st.session_state["page"] = "polls"
+            rr()
+    with qc5.container(border=True):
+        st.markdown("##### 📝 Ortak Notlar")
+        st.caption("Markdown destekli toplantı notları, bağlantılar ve ekip kuralları.")
+        if st.button(f"Notları Aç ({note_cnt})", key="go_notes", use_container_width=True):
+            st.session_state["page"] = "notes"
+            rr()
+    with qc6.container(border=True):
+        st.markdown("##### 📁 Dosya Deposu")
+        st.caption("Proje dosyalarını, görselleri ve belgeleri tek yerde sakla.")
+        if st.button(f"Dosyalara Git ({file_cnt})", key="go_files", use_container_width=True):
+            st.session_state["page"] = "files"
+            rr()
+
+    is_fresh_group = (msg_cnt == 0 and len(task_rows) == 0)
+    with st.expander("📖 İlk Defa mı Kullanıyorsun? 3 Adımda Hızlı Rehber", expanded=is_fresh_group):
+        render_guide_content()
+
 # =====================================================================
-# 1. SOHBET
+# 1. SOHBET (GRUPLANMIŞ MESAJ AKIŞI + SADE ARAÇ ÇUBUĞU)
 # =====================================================================
-if page == "chat":
-    h_left, h_tools = st.columns([3.2, 2.3], vertical_alignment="center")
+elif page == "chat":
+    search_q = ""
+    h_left, h_tools = st.columns([2.8, 3.2], vertical_alignment="center")
     with h_left:
         render_html(f"""
         <div class="channel-bar" style="margin-bottom:0;">
           <div class="channel-title">
-            <span class="channel-hash">#</span>
-            <h2>sohbet</h2>
+            <span class="channel-hash">💬</span>
+            <h2>Sohbet</h2>
             <span class="channel-sub">{html.escape(g_icon + ' ' + G['name'])}</span>
           </div>
           <span class="pill">👥 {cnt_mem}</span>
         </div>
         """)
     with h_tools:
-        t1, t2, t3, t4, t5 = st.columns(5)
-        with t1.popover("🔍", help="Mesajlarda ara", use_container_width=True):
-            search_q = st.text_input("Sohbette ara", placeholder="Kelime yaz…", key=f"sq_{gid}")
+        t1, t2, t3, t4 = st.columns(4)
+        with t1.popover("📎 Paylaş", help="Dosya, fotoğraf veya sesli mesaj gönder", use_container_width=True):
+            tab_f, tab_a = st.tabs(["📁 Dosya / Foto", "🎤 Sesli Mesaj"])
+            with tab_f:
+                with st.form(f"chat_up_{gid}", clear_on_submit=True):
+                    c_file = st.file_uploader("Dosya veya fotoğraf seç", key=f"cf_{gid}_{st.session_state.get('cfn', 0)}")
+                    c_cap = st.text_input("Açıklama", placeholder="İsteğe bağlı mesaj…", max_chars=500)
+                    if st.form_submit_button("Gönder", type="primary", use_container_width=True) and c_file:
+                        err = upload_error(gid, c_file.name, c_file.size)
+                        if err:
+                            st.error(err)
+                        else:
+                            fid = save_uploaded_file(gid, me["id"], c_file)
+                            q(
+                                "INSERT INTO messages(gid,uid,text,ts,reply_to,file_id) VALUES(?,?,?,?,?,?)",
+                                (gid, me["id"], c_cap.strip(), time.time(), st.session_state.pop(f"reply_{gid}", None), fid),
+                                w=True,
+                            )
+                            st.session_state["cfn"] = st.session_state.get("cfn", 0) + 1
+                            rr()
+            with tab_a:
+                if hasattr(st, "audio_input"):
+                    aud = st.audio_input("Ses kaydı al", key=f"aud_{gid}_{st.session_state.get('audn', 0)}")
+                    if aud is not None and st.button("📤 Sesli Mesajı Gönder", type="primary", use_container_width=True):
+                        raw_aud = aud.getvalue()
+                        err = upload_error(gid, "sesli.wav", len(raw_aud))
+                        if err:
+                            st.error(err)
+                        else:
+                            fid = save_raw_bytes_file(gid, me["id"], f"sesli-mesaj-{int(time.time())}.wav", raw_aud)
+                            q(
+                                "INSERT INTO messages(gid,uid,text,ts,reply_to,file_id) VALUES(?,?,?,?,?,?)",
+                                (gid, me["id"], "", time.time(), st.session_state.pop(f"reply_{gid}", None), fid),
+                                w=True,
+                            )
+                            st.session_state["audn"] = st.session_state.get("audn", 0) + 1
+                            rr()
+                else:
+                    st.caption("Canlı ses için sol menüdeki **🔊 Ses Kanalları**nı kullanabilirsin.")
 
-        with t2.popover("📎", help="Görsel / Dosya gönder", use_container_width=True):
-            with st.form(f"chat_up_{gid}", clear_on_submit=True):
-                c_file = st.file_uploader("Dosya veya fotoğraf", key=f"cf_{gid}_{st.session_state.get('cfn', 0)}")
-                c_cap = st.text_input("Açıklama", placeholder="İsteğe bağlı mesaj…", max_chars=500)
-                if st.form_submit_button("Gönder", type="primary", use_container_width=True) and c_file:
-                    err = upload_error(gid, c_file.name, c_file.size)
-                    if err:
-                        st.error(err)
-                    else:
-                        fid = save_uploaded_file(gid, me["id"], c_file)
-                        q(
-                            "INSERT INTO messages(gid,uid,text,ts,reply_to,file_id) VALUES(?,?,?,?,?,?)",
-                            (gid, me["id"], c_cap.strip(), time.time(), st.session_state.pop(f"reply_{gid}", None), fid),
-                            w=True,
-                        )
-                        st.session_state["cfn"] = st.session_state.get("cfn", 0) + 1
-                        rr()
-
-        with t3.popover("🎤", help="Sesli mesaj gönder", use_container_width=True):
-            if hasattr(st, "audio_input"):
-                aud = st.audio_input("Ses kaydı al", key=f"aud_{gid}_{st.session_state.get('audn', 0)}")
-                if aud is not None and st.button("📤 Sesli Mesajı Gönder", type="primary", use_container_width=True):
-                    raw_aud = aud.getvalue()
-                    err = upload_error(gid, "sesli.wav", len(raw_aud))
-                    if err:
-                        st.error(err)
-                    else:
-                        fid = save_raw_bytes_file(gid, me["id"], f"sesli-mesaj-{int(time.time())}.wav", raw_aud)
-                        q(
-                            "INSERT INTO messages(gid,uid,text,ts,reply_to,file_id) VALUES(?,?,?,?,?,?)",
-                            (gid, me["id"], "", time.time(), st.session_state.pop(f"reply_{gid}", None), fid),
-                            w=True,
-                        )
-                        st.session_state["audn"] = st.session_state.get("audn", 0) + 1
-                        rr()
-            else:
-                st.caption("Canlı ses için sol menüdeki **🔊 Ses Kanalları**nı kullanabilirsin.")
-
-        with t4.popover("↩️", help="Yanıtla, tepki ver veya sil", use_container_width=True):
+        with t2.popover("↩️ İşlem", help="Mesaj yanıtla, emoji tepkisi ver veya sil", use_container_width=True):
             recent_m = q("SELECT * FROM messages WHERE gid=? ORDER BY id DESC LIMIT 15", (gid,))
             if not recent_m:
                 st.caption("Henüz mesaj yok.")
@@ -2642,7 +2781,7 @@ if page == "chat":
                     ),
                 )
                 sel_obj = next(m for m in recent_m if m["id"] == sel_id)
-                st.caption("Hızlı tepki ekle / kaldır:")
+                st.caption("Hızlı emoji tepkisi:")
                 rc = st.columns(len(REACTION_EMOJIS))
                 for idx_e, em in enumerate(REACTION_EMOJIS):
                     if rc[idx_e].button(em, key=f"rx_{sel_id}_{idx_e}", use_container_width=True):
@@ -2665,7 +2804,10 @@ if page == "chat":
                     q("DELETE FROM messages WHERE id=? AND gid=?", (sel_id, gid), w=True)
                     rr()
 
-        if t5.button("👥", help="Üye panelini aç/kapat", use_container_width=True, type="primary" if st.session_state["show_members"] else "secondary"):
+        with t3.popover("🔍 Ara", help="Mesajlarda ara", use_container_width=True):
+            search_q = st.text_input("Sohbette ara", placeholder="Kelime yaz…", key=f"sq_{gid}")
+
+        if t4.button("👥 Üyeler", help="Sağ üye panelini aç/kapat", use_container_width=True, type="primary" if st.session_state["show_members"] else "secondary"):
             st.session_state["show_members"] = not st.session_state["show_members"]
             rr()
 
@@ -2716,11 +2858,19 @@ if page == "chat":
 
                     parts = ['<div class="chat-canvas" id="ekip-chat-canvas">']
                     last_day = None
+                    prev_uid = None
+                    prev_ts = 0.0
                     for m in ms:
                         dl = day_label(m["ts"])
                         if dl != last_day:
                             parts.append(f'<div class="date-sep"><span>{dl}</span></div>')
                             last_day = dl
+                            prev_uid = None
+
+                        # Aynı kişi 5 dakika içinde art arda yazdıysa balonları grupla (kalabalığı önler)
+                        is_grouped = (prev_uid == m["uid"]) and ((m["ts"] - prev_ts) <= 300)
+                        prev_uid = m["uid"]
+                        prev_ts = m["ts"]
 
                         mine = m["uid"] == me["id"]
                         name = u_map.get(m["uid"], "Kullanıcı")
@@ -2728,6 +2878,7 @@ if page == "chat":
                         init_ch = html.escape(name[0].upper()) if name else "?"
                         safe_name = html.escape(name)
                         hm = fmt_hm(m["ts"])
+                        grp_cls = " grouped" if is_grouped else ""
 
                         quote_html = ""
                         if m["reply_to"]:
@@ -2761,20 +2912,23 @@ if page == "chat":
                             react_html = f'<div class="msg-reacts">{chips}</div>'
 
                         if mine:
+                            author_html = "" if is_grouped else f'<div class="msg-author" style="color:#5eead4;">{safe_name} (Sen)</div>'
                             parts.append(
-                                f'<div class="msg-row mine">'
-                                f'<div class="msg-bubble mine">'
-                                f'<div class="msg-author" style="color:#5eead4;">{safe_name} (Sen)</div>'
+                                f'<div class="msg-row mine{grp_cls}">'
+                                f'<div class="msg-bubble mine{grp_cls}">'
+                                f'{author_html}'
                                 f'{quote_html}{body_html}{att_html}{react_html}'
                                 f'<div class="msg-foot"><span>{hm}</span><span class="ticks">✓✓</span></div>'
                                 f'</div></div>'
                             )
                         else:
+                            avatar_html = '<div class="msg-avatar-spacer"></div>' if is_grouped else f'<div class="msg-avatar" style="background:{col};">{init_ch}</div>'
+                            author_html = "" if is_grouped else f'<div class="msg-author" style="color:{col};">{safe_name}</div>'
                             parts.append(
-                                f'<div class="msg-row other">'
-                                f'<div class="msg-avatar" style="background:{col};">{init_ch}</div>'
-                                f'<div class="msg-bubble other">'
-                                f'<div class="msg-author" style="color:{col};">{safe_name}</div>'
+                                f'<div class="msg-row other{grp_cls}">'
+                                f'{avatar_html}'
+                                f'<div class="msg-bubble other{grp_cls}">'
+                                f'{author_html}'
                                 f'{quote_html}{body_html}{att_html}{react_html}'
                                 f'<div class="msg-foot"><span>{hm}</span></div>'
                                 f'</div></div>'
@@ -2895,7 +3049,7 @@ elif page == "voice":
         if bc2.button("🚪 Odadan Çık", use_container_width=True):
             q("DELETE FROM voice_presence WHERE gid=? AND uid=?", (gid, me["id"]), w=True)
             st.session_state.pop("in_vc_gid", None)
-            st.session_state["page"] = "chat"
+            st.session_state["page"] = "home"
             rr()
 
     st.caption("💡 Başka sayfaya geçersen gömülü ses penceresi kapanır. Sohbet ederken sesin kesilmesin istiyorsan **↗️ Ayrı Pencerede Aç**'ı kullan.")
@@ -2928,7 +3082,7 @@ elif page == "voice":
                 q("DELETE FROM voice_presence WHERE vc_id=?", (vc["id"],), w=True)
                 q("DELETE FROM voice_channels WHERE id=? AND gid=?", (vc["id"], gid), w=True)
                 st.session_state.pop("in_vc_gid", None)
-                st.session_state["page"] = "chat"
+                st.session_state["page"] = "home"
                 st.session_state.pop("active_vc_id", None)
                 rr()
 
@@ -2938,7 +3092,7 @@ elif page == "voice":
 elif page == "tasks":
     render_html(f"""
     <div class="channel-bar">
-      <div class="channel-title"><span class="channel-hash">#</span><h2>görevler</h2><span class="channel-sub">{html.escape(g_icon + ' ' + G['name'])}</span></div>
+      <div class="channel-title"><span class="channel-hash">📋</span><h2>Görevler</h2><span class="channel-sub">{html.escape(g_icon + ' ' + G['name'])}</span></div>
       <span class="pill">Kanban Panosu</span>
     </div>
     """)
@@ -3019,7 +3173,7 @@ elif page == "tasks":
 elif page == "polls":
     render_html(f"""
     <div class="channel-bar">
-      <div class="channel-title"><span class="channel-hash">#</span><h2>anketler</h2><span class="channel-sub">{html.escape(g_icon + ' ' + G['name'])}</span></div>
+      <div class="channel-title"><span class="channel-hash">📊</span><h2>Anketler</h2><span class="channel-sub">{html.escape(g_icon + ' ' + G['name'])}</span></div>
       <span class="pill">Oylama</span>
     </div>
     """)
@@ -3073,7 +3227,7 @@ elif page == "polls":
 elif page == "notes":
     render_html(f"""
     <div class="channel-bar">
-      <div class="channel-title"><span class="channel-hash">#</span><h2>notlar</h2><span class="channel-sub">{html.escape(g_icon + ' ' + G['name'])}</span></div>
+      <div class="channel-title"><span class="channel-hash">📝</span><h2>Notlar</h2><span class="channel-sub">{html.escape(g_icon + ' ' + G['name'])}</span></div>
       <span class="pill">Markdown</span>
     </div>
     """)
@@ -3148,7 +3302,7 @@ elif page == "notes":
 elif page == "files":
     render_html(f"""
     <div class="channel-bar">
-      <div class="channel-title"><span class="channel-hash">#</span><h2>dosyalar</h2><span class="channel-sub">{html.escape(g_icon + ' ' + G['name'])}</span></div>
+      <div class="channel-title"><span class="channel-hash">📁</span><h2>Dosyalar</h2><span class="channel-sub">{html.escape(g_icon + ' ' + G['name'])}</span></div>
       <span class="pill">Ortak Depo</span>
     </div>
     """)
@@ -3216,7 +3370,7 @@ elif page == "files":
 elif page == "members":
     render_html(f"""
     <div class="channel-bar">
-      <div class="channel-title"><span class="channel-hash">⚙️</span><h2>üyeler-ve-davet</h2><span class="channel-sub">{html.escape(g_icon + ' ' + G['name'])}</span></div>
+      <div class="channel-title"><span class="channel-hash">👥</span><h2>Üyeler & Davet</h2><span class="channel-sub">{html.escape(g_icon + ' ' + G['name'])}</span></div>
       <span class="pill">👥 {cnt_mem} Üye</span>
     </div>
     """)
@@ -3272,7 +3426,7 @@ elif page == "members":
                 new_name = gs1.text_input("Grup Adı", value=G["name"], max_chars=60)
                 cur_ico_idx = GROUP_ICONS.index(g_icon) if g_icon in GROUP_ICONS else 0
                 new_icon = gs2.selectbox("Sunucu İkonu", GROUP_ICONS, index=cur_ico_idx)
-                new_notice = st.text_input("Sabit Sohbet Duyurusu (boş bırakırsan gizlenir)", value=G["notice"] or "", max_chars=300)
+                new_notice = st.text_input("Sabit Grup Duyurusu (boş bırakırsan gizlenir)", value=G["notice"] or "", max_chars=300)
                 if st.form_submit_button("Ayarları Kaydet", type="primary"):
                     if new_name.strip():
                         q("UPDATE groups SET name=?, notice=?, icon=? WHERE id=?", (new_name.strip(), new_notice.strip(), new_icon, gid), w=True)
@@ -3297,7 +3451,7 @@ elif page == "members":
                 if st.button("Grubu Kalıcı Olarak Sil", type="primary"):
                     delete_group(gid)
                     st.session_state.pop("in_vc_gid", None)
-                    st.session_state["page"] = "chat"
+                    st.session_state["page"] = "home"
                     st.query_params.pop("g", None)
                     rr()
         else:
@@ -3305,7 +3459,7 @@ elif page == "members":
                 q("DELETE FROM voice_presence WHERE gid=? AND uid=?", (gid, me["id"]), w=True)
                 q("DELETE FROM members WHERE gid=? AND uid=?", (gid, me["id"]), w=True)
                 st.session_state.pop("in_vc_gid", None)
-                st.session_state["page"] = "chat"
+                st.session_state["page"] = "home"
                 st.query_params.pop("g", None)
                 rr()
 
@@ -3315,7 +3469,7 @@ elif page == "members":
 elif page == "guide":
     render_html(f"""
     <div class="channel-bar">
-      <div class="channel-title"><span class="channel-hash">❓</span><h2>nasıl-kullanılır</h2><span class="channel-sub">{html.escape(g_icon + ' ' + G['name'])}</span></div>
+      <div class="channel-title"><span class="channel-hash">❓</span><h2>Nasıl Kullanılır?</h2><span class="channel-sub">{html.escape(g_icon + ' ' + G['name'])}</span></div>
       <span class="pill">Hızlı Başlangıç Rehberi</span>
     </div>
     <div class="hero-box">
@@ -3328,6 +3482,10 @@ elif page == "guide":
     """)
     render_guide_content()
     st.write("")
-    if st.button("💬 Sohbet Kanalına Dön", type="primary"):
+    gc1, gc2 = st.columns(2)
+    if gc1.button("🏠 Genel Karşılama Ekranına Dön", type="primary", use_container_width=True):
+        st.session_state["page"] = "home"
+        rr()
+    if gc2.button("💬 Sohbet Kanalına Git", use_container_width=True):
         st.session_state["page"] = "chat"
         rr()
